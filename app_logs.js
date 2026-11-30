@@ -205,11 +205,23 @@ function logZoomUi() {
 }
 const zmenu = $('#logZoomMenu'), zmShow = on => { zmenu.hidden = !on; zmenu.style.display = on ? 'flex' : 'none'; };
 zmShow(false);
-$('#bLogZoom').onclick = e => { e.stopPropagation(); if (LOGZ.mode) { LOGZ.mode = 0; LOGZ.start = null; zmShow(false); drawLogs(); } else zmShow(zmenu.hidden); };
+/* Surface casing point for the zoom preset: the last plan station still at 0° inclination before the hole leaves vertical (the KOP). */
+function casingMd() {
+  const sv = M.survey || [], k = sv.findIndex(r => r.inc > 0.01);
+  return k > 0 ? sv[k - 1].md : null;
+}
+$('#bLogZoom').onclick = e => { e.stopPropagation(); if (LOGZ.mode) { LOGZ.mode = 0; LOGZ.start = null; zmShow(false); drawLogs(); return; }
+  const c = casingMd(), cb = zmenu.querySelector('[data-zm="csg"]');
+  cb.textContent = c != null ? `Below surface casing (${fmt(c, 0)} ft)` : 'Below surface casing'; cb.disabled = c == null;
+  zmShow(zmenu.hidden); };
 document.addEventListener('click', () => zmShow(false));
 zmenu.onclick = e => {
   const b = e.target.closest('[data-zm]'); if (!b) return; zmShow(false);
   if (b.dataset.zm === 'int') { LOGZ.mode = 1; LOGZ.start = null; drawLogs(); return; }
+  if (b.dataset.zm === 'd5k' || b.dataset.zm === 'csg') {
+    const from = b.dataset.zm === 'd5k' ? 5000 : casingMd(); if (from == null) return;
+    LOGZ.mode = 0; LOGZ.start = null; LOGZ.lo = from; LOGZ.hi = null; drawLogs(); return;
+  }
   // entire lateral: 400 ft above the Landing point (or the first target) down to the last measured depth
   const L = M.markers && (M.markers.find(m => m.label === 'Landing') || M.markers.find(m => m.label === 'Target'));
   const from = L ? L.row.md : (M.survey && M.survey.length ? M.survey[M.survey.length - 1].md : 0);
