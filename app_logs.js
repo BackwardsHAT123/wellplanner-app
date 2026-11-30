@@ -7,7 +7,7 @@ const LOG = { pending: null };
 const LOGT = { on: true };
 try { LOGT.on = localStorage.getItem('wellplanner.logTops') !== '0'; } catch (e) {}
 const LOGZ = { mode: 0, start: null, lo: null, hi: null };   // zoom: mode 0 off, 1 waiting for the start click, 2 waiting for the end click
-const LOG_DEF = [[/^(gr|gamma|gamma_?ray|gam|gr_?[a-z0-9]*)$/i, 1], [/^(tg|total_?gas|tgas|gas_?total)$/i, 2], [/^rop[a-z0-9_]*$/i, 3]];
+const LOG_DEF = [[/^(gr|gamma|gamma_?ray|gam|gr_?[a-z0-9]*)$/i, 1], [/^(tg|total_?gas|tgas|gas_?total)$/i, 2], [/^rop[a-z0-9_]*$/i, 3], [/\bmse\b|^mse/i, 4]];
 const GR_STOPS = () => [{ v: 55, c: '#ffe94d' }, { v: 65, c: '#ffe94d' }, { v: 90, c: '#a8e6a1' }, { v: 105, c: '#8e44ad' }];
 function defaultFill(c, g) {                  // gamma ray gets the lithology ramp; other curves a plain two-colour ramp across their own range
   if (g === 0) return { on: true, alpha: 0.85, stops: GR_STOPS() };
@@ -29,7 +29,7 @@ function renderLogPick() {
   box.innerHTML = `<div class="hint" style="margin:6px 0">${esc(p.src)}${p.r.well ? ' · ' + esc(p.r.well) : ''} · ${p.r.depth.length.toLocaleString()} depth rows, MD ${fmt(p.r.depth[0], 1)} to ${fmt(p.r.depth[p.r.depth.length - 1], 1)} ft${p.r.toFeet !== 1 ? ' (converted from metres)' : ''}. Tick the curves to import.</div>` +
     `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px 12px" class="chkcol">` +
     p.r.curves.map((c, i) => { const g = logGroup(c.mnem), on = g >= 0 && !seen.has(g); if (on) seen.add(g);
-      return `<label class="chk"><input type="checkbox" data-lp="${i}"${on ? ' checked' : ''}><span><b>${esc(c.mnem)}</b>${c.unit ? ' (' + esc(c.unit) + ')' : ''}${c.desc ? ' <span class="mut">' + esc(c.desc) + '</span>' : ''}</span></label>`; }).join('') +
+      return `<label class="chk"><input type="checkbox" data-lp="${i}"${on ? ' checked' : ''}><span><b>${esc(c.mnem)}</b>${c.unit ? ' (' + esc(c.unit) + ')' : ''}${c.desc ? ' <span class="mut">' + esc(c.desc) + '</span>' : ''}${c.depth ? ` <span class="mut">MD ${fmt(c.depth[0], 1)} to ${fmt(c.depth[c.depth.length - 1], 1)}</span>` : ''}</span></label>`; }).join('') +
     `</div><div class="toolbar" style="margin-top:8px"><button class="small primary" id="bLogGo">Import selected</button><button class="small" id="bLogAll">All</button><button class="small" id="bLogNone">None</button><button class="small" id="bLogCancel">Cancel</button></div>`;
 }
 function setLogOpen(open, save) {
@@ -230,7 +230,7 @@ function logChanged() { touchLogs(state); autosave(); renderLogs(); drawGeo(); }
 $('#bLogFile').onclick = () => $('#logFile').click();
 $('#logFile').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  const r = WP.parseLAS(await f.text());
+  const t = await f.text(), r = /^\s*~/m.test(t) ? WP.parseLAS(t) : WP.parseLogCSV(t);   // LAS has ~ section lines; anything else is read as CSV
   if (!r.ok) { LOG.pending = null; renderLogPick(); logMsg('Could not read ' + f.name + ': ' + r.error); return; }
   LOG.pending = { src: f.name, r }; logMsg(''); setLogOpen(true, false); renderLogPick();
 };
@@ -247,7 +247,7 @@ $('#logCard').addEventListener('click', e => {
     if (!picks.length) { logMsg('Tick at least one curve to import.'); return; }
     const L = logsOf(state) || setLogs(state, { curves: [] }), nm = x => String(x).trim().toLowerCase(); let added = 0, repl = 0;
     picks.forEach(i => {
-      const m = p.r.curves[i], c = WP.packLogCurve({ name: m.mnem, unit: m.unit, desc: m.desc, src: p.src, trk: 0 }, p.r.depth, p.r.cols[i]);
+      const m = p.r.curves[i], c = WP.packLogCurve({ name: m.mnem, unit: m.unit, desc: m.desc, src: p.src, trk: 0 }, m.depth || p.r.depth, p.r.cols[i]);
       const k = L.curves.findIndex(x => nm(x.name) === nm(c.name));
       if (k >= 0) { c.trk = L.curves[k].trk; c.fill = L.curves[k].fill; L.curves[k] = c; repl++; }
       else { const g = logGroup(c.name), t = g >= 0 ? LOG_DEF[g][1] : 0; c.trk = t && !L.curves.some(x => x.trk === t) ? t : 0; if (g === 0) c.fill = defaultFill(c, 0); L.curves.push(c); added++; }

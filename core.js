@@ -1111,6 +1111,55 @@
     out.cols = cols.slice(1).map(c => idx.map(i => c[i]));
     out.ok = true; return out;
   }
+  /* Log CSV, one table or several stacked one below another (vendor exports repeat "Title / name / blank / Measured Depth, curve"
+   * for each log). A header row is one whose first cell mentions depth or MD and whose other cells are names; the numeric rows under
+   * it belong to it until the next non-numeric row. Each curve keeps its own depths (curves[i].depth), since blocks are sampled
+   * differently. A one-line title just above a header (the "Gamma Ray" under "Title") becomes the curve description.
+   * Returns the parseLAS shape plus per-curve depth; out.depth is every depth in the file, for the summary line. */
+  function parseLogCSV(text) {
+    const out = { ok: false, error: '', well: '', depthUnit: 'ft', toFeet: 1, curves: [], depth: [], cols: [] };
+    const split = ln => { const r = []; let cur = '', q = false;
+      for (let i = 0; i < ln.length; i++) { const ch = ln[i];
+        if (q) { if (ch === '"' && ln[i + 1] === '"') { cur += '"'; i++; } else if (ch === '"') q = false; else cur += ch; }
+        else if (ch === '"') q = true; else if (ch === ',' || ch === '\t' || ch === ';') { r.push(cur.trim()); cur = ''; } else cur += ch; }
+      r.push(cur.trim()); while (r.length && r[r.length - 1] === '') r.pop(); return r; };
+    const rows = String(text).replace(/^﻿/, '').replace(/\r/g, '').split('\n').map(split);
+    const num = s => s !== '' && isFinite(+s.replace(/,/g, ''));
+    const unitOf = s => { const m = /[([]\s*([^)\]]+?)\s*[)\]]\s*$/.exec(s); return m ? m[1] : ''; };
+    const nameOf = s => s.replace(/\s*[([][^)\]]*[)\]]\s*$/, '').trim() || s;
+    let blk = null, lastTitle = '';
+    const done = () => { if (!blk) return; blk.curves.forEach(c => { if (c.pts.length) out.curves.push(c); }); blk = null; };
+    for (const r of rows) {
+      if (!r.length) continue;
+      if (r.length >= 2 && /depth|^md\b|^dept/i.test(r[0]) && !num(r[0]) && r.slice(1).some(s => s && !num(s))) {
+        done(); const du = unitOf(r[0]).toLowerCase(), toFt = /^(m|meters?|metres?)$/.test(du) ? 3.280839895 : 1;
+        const one = r.slice(1).filter(Boolean).length === 1;
+        blk = { toFt, curves: r.slice(1).map((s, j) => s ? { mnem: nameOf(s), unit: unitOf(s), desc: one && lastTitle && lastTitle !== nameOf(s) ? lastTitle : '', j: j + 1, pts: [] } : null).filter(Boolean) };
+        if (toFt !== 1) out.toFeet = toFt; continue;
+      }
+      if (blk && num(r[0])) {
+        const d = +r[0].replace(/,/g, '') * blk.toFt;
+        blk.curves.forEach(c => { const s = r[c.j] == null ? '' : r[c.j]; const v = num(s) ? +s.replace(/,/g, '') : null;
+          c.pts.push([d, v !== null && Math.abs(v + 999.25) > 1e-6 ? v : null]); });
+        continue;
+      }
+      done();
+      if (r.length === 1 && !num(r[0])) { if (!/^title$/i.test(r[0])) lastTitle = r[0]; }
+      else lastTitle = '';
+    }
+    done();
+    if (!out.curves.length) { out.error = 'No "Measured Depth" header row with a curve name beside it and numbers below it was found.'; return out; }
+    const all = new Set();
+    out.curves = out.curves.map(c => {
+      const p = c.pts.sort((a, b) => a[0] - b[0]).filter((x, i, a) => i === 0 || x[0] !== a[i - 1][0]);
+      p.forEach(x => all.add(x[0]));
+      return { mnem: c.mnem, unit: c.unit, desc: c.desc, depth: p.map(x => x[0]), v: p.map(x => x[1]) };
+    }).filter(c => c.depth.length >= 2);
+    if (!out.curves.length) { out.error = 'Each curve needs at least two depth rows.'; return out; }
+    out.cols = out.curves.map(c => c.v); out.curves.forEach(c => delete c.v);
+    out.depth = [...all].sort((a, b) => a - b); out.depthUnit = out.toFeet === 1 ? 'ft' : 'm';
+    out.ok = true; return out;
+  }
   /* compact stored form: uniform depth -> {d0, dstep}, else {md:[...]}; values rounded, null kept */
   function packLogCurve(meta, depth, vals) {
     const n = depth.length, step = (depth[n - 1] - depth[0]) / (n - 1);
@@ -1239,7 +1288,7 @@
     return lo;
   }
 
-  const api = { parseTopsText, tdPrep, tdRun, torqueDrag, maxSlideWob, TD_OPS, resolveTops, actualCsv, compactJson, colorAt, inZone, projectAhead, rejoinPlan, parseLAS, packLogCurve, logDepth, logRange, logSeries, ringFootage, formationMds, topTvdAt, toolFace, wallSectionRows, parseActualText, surveyToSections, actualSurvey, planAtMd, planVsActual, ERR_PRESETS, errorModel, sigmaAlong, separationSF, D2R, R2D, norm360, radius, dirVec, buildStations, computeSurvey, geom, solve2D,
+  const api = { parseTopsText, tdPrep, tdRun, torqueDrag, maxSlideWob, TD_OPS, resolveTops, actualCsv, compactJson, colorAt, inZone, projectAhead, rejoinPlan, parseLAS, parseLogCSV, packLogCurve, logDepth, logRange, logSeries, ringFootage, formationMds, topTvdAt, toolFace, wallSectionRows, parseActualText, surveyToSections, actualSurvey, planAtMd, planVsActual, ERR_PRESETS, errorModel, sigmaAlong, separationSF, D2R, R2D, norm360, radius, dirVec, buildStations, computeSurvey, geom, solve2D,
     plssName, ptRingDist, sectionsNear, insetRing, ptInRing, pathFootage,
     planFromTargets, lateralSections, offsetGround, lastAtSection, parseSurveyText, separation, ptSegDist, padSlot, padSlots, spaceLaterals,
     CRS, FT_PER_M, toGrid, toLatLon, convergence, parsePair };
