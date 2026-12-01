@@ -57,11 +57,15 @@ function renderLogs() {
         `<select data-lt="${i}" style="width:auto">${opts(c.trk | 0)}</select><button class="small" data-ls="${i}" title="Axis range, direction, log scale and line colour">Scale…</button>` +
         `<button class="small" data-lf="${i}" title="Colour fill under the curve" style="display:flex;gap:6px;align-items:center">Fill…${c.fill && c.fill.on ? `<span style="display:inline-block;width:34px;height:10px;border-radius:2px;background:${fillCss(c.fill, 34)}"></span>` : ''}</button><button class="small ghost" data-ld="${i}" title="Remove this curve">×</button>`; }).join('') + `</div>` : '';
 }
-/* Right end of the Geosteering x axis when not zoomed: the logs, or the last actual survey station if that is deeper, plus 2% of
- * the way in from the first one as a buffer, so newly pasted survey points are always on the chart. */
+/* Right end of the Geosteering x axis when not zoomed: the logs, or the bit if that is deeper (last actual station or the end of its
+ * projection), plus room past it for the target line to run on ahead of the bit: 5% of the span on screen, at least GEO_AHEAD ft.
+ * With no actual survey, 2% past the logs. */
+const GEO_AHEAD = 300;
 function geoHi(logHi, lo) {
-  const last = ACT.rows ? ACT.rows[ACT.rows.length - 1].md : -Infinity, top = Math.max(logHi, last), from = lo != null ? lo : ACT.rows ? ACT.rows[0].md : 0;
-  return top + Math.max(5, (top - Math.min(from, top)) * 0.02);
+  if (!ACT.rows) return logHi + Math.max(5, (logHi - (lo != null ? Math.min(lo, logHi) : 0)) * 0.02);
+  const pj = aheadOf(), bit = pj ? pj.proj.rows[pj.proj.rows.length - 1].md : ACT.rows[ACT.rows.length - 1].md;
+  const top = Math.max(logHi, bit), from = lo != null ? lo : ACT.rows[0].md;
+  return top + Math.max(GEO_AHEAD, (top - Math.min(from, top)) * 0.05);
 }
 function drawLogs() {
   const wrap = $('#logPlot'), box = $('#logTracks'), L = logsOf(state), cs = L ? L.curves.filter(c => c.trk > 0) : [];
@@ -177,6 +181,14 @@ function drawGeoTvd(lo, hi, anyRight) {
   // the path the curve rides on and the map marker follows: actual survey plus its projection to the bit, else the plan
   const along = sv ? sv.concat(pj ? pj.proj.rows.filter(r => r.md > sv[sv.length - 1].md) : []) : pl;
   const band = geoTgtSeries(series, along, pl, lo, hi);
+  { // room below the bit (or the bottom of the live target window, if deeper) so the legend along the bottom does not cover them:
+    // a hidden point GEO_BELOW of the TVD span on screen (at least 10 ft) further down, when the bit is on screen
+    const bit = along && along.length ? along[along.length - 1] : null, vis = (sv || pl).filter(r => r.md >= lo && r.md <= hi).map(r => r.tvd);
+    if (bit && bit.md >= lo && bit.md <= hi && vis.length) {
+      const deep = Math.max(bit.tvd, ...(band ? band.bot.map(p => p[1]) : [])), span = deep - Math.min(...vis, ...(band ? band.top.map(p => p[1]) : []));
+      series.push({ name: '', color: 'transparent', noLegend: true, pts: [[bit.md, deep + Math.max(10, span * GEO_BELOW)]] });
+    }
+  }
   lineChart('cvGeoTvd', { xl: 'Measured depth (ft)', xrange: [lo, hi], padRight: anyRight, dropLines: true, cursor: ACT.hov ? ACT.hov.md : null, series,
     under: (g, P) => { if (typeof seisUnder === 'function') seisUnder(g, P); if (band) geoTgtBand(g, P, band); } });
   const cv = $('#cvGeoTvd'); if (!cv._lc || !cv.offsetParent) return;
@@ -211,9 +223,9 @@ function geoTgtSeries(series, along, pl, lo, hi) {
     if (!live) { series.push({ name: t.name, tag: t.name, color: TGT_COL, dash: [3, 4], width: 1, noScale: true, noLegend: true, pts: line(0) }); return; }
     if (t.up != null && t.dn != null) {
       band = { top: line(-t.up), bot: line(t.dn) };
-      series.push({ name: '', color: TGT_COL, dash: [5, 3], width: 1, noScale: true, noLegend: true, pts: band.top }, { name: '', color: TGT_COL, dash: [5, 3], width: 1, noScale: true, noLegend: true, pts: band.bot });
+      series.push({ name: '', color: TGT_COL, dash: [5, 3], width: 1, noLegend: true, pts: band.top }, { name: '', color: TGT_COL, dash: [5, 3], width: 1, noLegend: true, pts: band.bot });   // the live window widens the TVD range so it is never cut off
     }
-    series.push({ name: t.name, tag: t.name, color: TGT_COL, width: 2.5, noScale: true, pts: line(0) });
+    series.push({ name: t.name, tag: t.name, color: TGT_COL, width: 2.5, pts: line(0) });
   });
   return band;
 }
@@ -322,6 +334,7 @@ function geoMapInset(g, lc, sv, pl, along, lo, hi) {
 }
 const GEO_ZONE_MIN = 80;     // in-zone % below which the In zone KPI turns red
 const GEO_TOPS_OVER = 2500;   // ft of MD on screen at or below which formation tops are drawn over the log curves rather than behind them
+const GEO_BELOW = 0.15;     // room under the bit on the TVD chart, as a share of the TVD span on screen
 /* The Geosteering tab fills the window: whatever is left under the Well logs card is split evenly between the logs and the TVD chart. */
 const GEO = { logH: 300, tvdH: 300, trackH: (i, n) => { const u = Math.max(44, (GEO.logH - 30) / n); return Math.round(i === n - 1 ? u + 30 : u); } };
 function layoutGeo(hasLogs, hasTvd) {
