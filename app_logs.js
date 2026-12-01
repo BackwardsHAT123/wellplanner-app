@@ -164,12 +164,82 @@ function drawGeoTvd(lo, hi, anyRight) {
   const zs = $('#geoZone'), want = state.geoZone && tops.some(t => t.name === state.geoZone) ? state.geoZone : '';
   if (zs.dataset.sig !== tops.map(t => t.name).join('|')) { zs.dataset.sig = tops.map(t => t.name).join('|'); zs.innerHTML = '<option value="">none</option>' + tops.map(t => `<option>${t.name.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</option>`).join(''); }
   zs.value = want; zs.disabled = !tops.length;
+  geoCurvePick();
   const kmd = path.filter(r => r.md >= lo && r.md <= hi).map(r => r.md);
   tops.forEach(t => series.push({ name: t.name, tag: t.name, color: t.name === want ? css('--good') : css('--muted'), dash: [4, 3], noScale: true, noLegend: true,
     pts: (kmd.length ? kmd : [lo, hi]).map(md => { const r = WP.planAtMd(path, md); return [md, WP.topTvdAt(t, r.northing, r.easting, state.surface)]; }) }));
   const z = want ? WP.inZone(path, tops, state.surface, want, lo, hi) : null, ft = v => Math.round(v).toLocaleString();
   $('#geoZoneStat').textContent = z && z.total ? `In zone ${(100 * z.inside / z.total).toFixed(1)}% · ${ft(z.inside)} ft  (above ${ft(z.above)} ft, below ${ft(z.below)} ft, MD ${ft(lo)}–${ft(hi)})` : '';
   lineChart('cvGeoTvd', { xl: 'Measured depth (ft)', xrange: [lo, hi], padRight: anyRight, dropLines: true, cursor: ACT.hov ? ACT.hov.md : null, series });
+  const cv = $('#cvGeoTvd'); if (!cv._lc || !cv.offsetParent) return;
+  const g = cv.getContext('2d'); g.save(); g.setTransform(window.devicePixelRatio || 1, 0, 0, window.devicePixelRatio || 1, 0, 0);
+  // the path the curve rides on and the map marker follows: actual survey plus its projection to the bit, else the plan
+  const along = sv ? sv.concat(pj ? pj.proj.rows.filter(r => r.md > sv[sv.length - 1].md) : []) : pl;
+  geoCurveOnPath(g, cv._lc, along, lo, hi);
+  if (state.geoMap !== false) geoMapInset(g, cv._lc, sv, pl, along, lo, hi);
+  g.restore();
+}
+/* Picker for the curve drawn along the path: the loaded curves by name, remembered per well as state.geoCurve. */
+function geoCurvePick() {
+  const L = logsOf(state), cs = L ? L.curves : [], s = $('#geoCurve'), sig = cs.map(c => c.name).join('|');
+  if (s.dataset.sig !== sig) { s.dataset.sig = sig; s.innerHTML = '<option value="">none</option>' + cs.map(c => `<option>${esc(c.name)}</option>`).join(''); }
+  s.value = state.geoCurve && cs.some(c => c.name === state.geoCurve) ? state.geoCurve : ''; s.disabled = !cs.length;
+  $('#geoMap').checked = state.geoMap !== false;
+}
+/* Draws the chosen log curve as a trace rising above the wellbore on the TVD chart: zero of the curve's axis sits on the path,
+ * the top of its axis 22% of the chart height above it. Range and log scale come from the curve's scale (or its default),
+ * otherwise from the 5th to 95th percentile of the samples on screen. The fill uses the curve's colour fill when it is on. */
+function geoCurveOnPath(g, lc, path, lo, hi) {
+  const L = logsOf(state), c = L && state.geoCurve ? L.curves.find(x => x.name === state.geoCurve) : null;
+  if (!c || !path || path.length < 2) return;
+  const a = Math.max(lo, path[0].md), b = Math.min(hi, path[path.length - 1].md); if (b <= a) return;
+  const pts = WP.logSeries(c, a, b, Math.max(200, Math.round(lc.iw))).filter(p => p[1] !== null && isFinite(p[1])); if (pts.length < 2) return;
+  const sc = c.scale || defaultScale(c) || {}, lg = !!sc.log, num = v => v != null && v !== '' && isFinite(+v);
+  const vs = pts.map(p => p[1]).filter(v => !lg || v > 0).sort((x, y) => x - y); if (!vs.length) return;
+  let vlo = num(sc.min) ? +sc.min : vs[Math.floor(vs.length * 0.05)], vhi = num(sc.max) ? +sc.max : vs[Math.floor(vs.length * 0.95)];
+  if (lg) { vlo = Math.log10(vlo > 0 ? vlo : vs[0]); vhi = num(sc.max) && +sc.max > 0 ? Math.log10(+sc.max) : Math.ceil(Math.log10(vs[vs.length - 1])); }
+  if (!(vhi > vlo)) vhi = vlo + 1;
+  const amp = lc.ih * 0.22, f = v => { const u = lg ? Math.log10(Math.max(v, 1e-9)) : v; return Math.max(0, Math.min(1, (u - vlo) / (vhi - vlo))); };
+  const col = logColor(c, L.curves.indexOf(c)), fill = c.fill && c.fill.on ? c.fill : null;
+  const xy = pts.map(p => { const x = lc.X(p[0]), y0 = lc.Y(WP.planAtMd(path, p[0]).tvd); return [x, y0, y0 - f(p[1]) * amp, p[1]]; });
+  g.save(); g.beginPath(); g.rect(lc.m.l, lc.m.t, lc.iw, lc.ih); g.clip();
+  g.globalAlpha = fill ? (fill.alpha == null ? 0.85 : fill.alpha) * 0.7 : 0.18;
+  for (let i = 0; i < xy.length - 1; i++) {        // filled band between the path and the curve, coloured by value like the log track
+    const p = xy[i], q = xy[i + 1]; g.fillStyle = fill ? colorAt(fill.stops, p[3]) : col;
+    g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(p[0], p[2]); g.lineTo(q[0] + 0.5, q[2]); g.lineTo(q[0] + 0.5, q[1]); g.closePath(); g.fill();
+  }
+  g.globalAlpha = 1; g.strokeStyle = col; g.lineWidth = 1.2; g.beginPath(); xy.forEach((p, i) => i ? g.lineTo(p[0], p[2]) : g.moveTo(p[0], p[2])); g.stroke();
+  g.restore();
+  const tv = v => fmt(v, v < 10 ? 1 : 0), tx = `${c.name} on path · ${tv(lg ? Math.pow(10, vlo) : vlo)} to ${tv(lg ? Math.pow(10, vhi) : vhi)}${lg ? ' (log)' : ''}`;
+  g.font = '600 11px -apple-system,Segoe UI,system-ui,sans-serif'; g.textAlign = 'left'; const tw = g.measureText(tx).width + 10;
+  g.fillStyle = css('--panel'); g.globalAlpha = 0.85; g.fillRect(lc.m.l + 4, lc.m.t + 4, tw, 16); g.globalAlpha = 1; g.fillStyle = col; g.fillText(tx, lc.m.l + 9, lc.m.t + 16);
+}
+/* Small plan view (north up, equal scale) in the upper right of the TVD chart: plan and actual paths, the MD range on screen drawn
+ * thicker, and a dot at the MD under the cursor so you can see where along the well you are. */
+function geoMapInset(g, lc, sv, pl, along, lo, hi) {
+  const all = [].concat(pl || [], sv || []); if (all.length < 2) return;
+  const W = Math.round(Math.min(220, Math.max(120, lc.iw * 0.22))), H = Math.round(Math.min(170, Math.max(90, lc.ih * 0.42)));
+  const x0 = lc.m.l + lc.iw - W - 6, y0 = lc.m.t + 6, pad = 12;
+  const E = all.map(r => r.e), N = all.map(r => r.n), e0 = Math.min(...E), e1 = Math.max(...E), n0 = Math.min(...N), n1 = Math.max(...N);
+  const k = Math.min((W - 2 * pad) / Math.max(e1 - e0, 1), (H - 2 * pad) / Math.max(n1 - n0, 1));
+  const cx = x0 + W / 2 - (e0 + e1) / 2 * k, cy = y0 + H / 2 + (n0 + n1) / 2 * k, P = r => [cx + r.e * k, cy - r.n * k];
+  g.save();
+  g.fillStyle = css('--panel'); g.globalAlpha = 0.92; g.fillRect(x0, y0, W, H); g.globalAlpha = 1;
+  g.strokeStyle = css('--line'); g.lineWidth = 1; g.strokeRect(x0 + .5, y0 + .5, W, H);
+  g.beginPath(); g.rect(x0, y0, W, H); g.clip();
+  const line = (rows, color, width, from, to) => { const r = rows.filter(q => q.md >= from && q.md <= to); if (r.length < 2) return;
+    g.strokeStyle = color; g.lineWidth = width; g.beginPath(); r.forEach((q, i) => { const p = P(q); i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); }); g.stroke(); };
+  const onScreen = rows => rows.filter(q => q.md >= lo && q.md <= hi).length > 1 ? rows : [WP.planAtMd(rows, lo)].concat(rows.filter(q => q.md > lo && q.md < hi), [WP.planAtMd(rows, hi)]);
+  if (pl) { line(pl, css('--accent'), 1, -Infinity, Infinity); line(onScreen(pl), css('--accent'), 2.5, lo, hi); }
+  if (sv) { line(sv, css('--ink'), 1, -Infinity, Infinity); line(onScreen(sv), css('--ink'), 2.5, lo, hi); }
+  const s0 = P({ e: 0, n: 0 }); g.fillStyle = css('--ink'); g.beginPath(); g.arc(s0[0], s0[1], 2.5, 0, 2 * Math.PI); g.fill();   // surface location
+  if (ACT.hov && along && along.length > 1) {      // where the cursor is along the well
+    const r = WP.planAtMd(along, Math.max(along[0].md, Math.min(along[along.length - 1].md, ACT.hov.md))), p = P(r);
+    g.fillStyle = LOG_RED; g.strokeStyle = css('--panel'); g.lineWidth = 2; g.beginPath(); g.arc(p[0], p[1], 5, 0, 2 * Math.PI); g.fill(); g.stroke();
+  }
+  g.fillStyle = css('--muted'); g.font = '600 10px -apple-system,Segoe UI,system-ui,sans-serif'; g.textAlign = 'center';
+  g.fillText('N', x0 + 10, y0 + 13); g.strokeStyle = css('--muted'); g.lineWidth = 1; g.beginPath(); g.moveTo(x0 + 10, y0 + 24); g.lineTo(x0 + 10, y0 + 16); g.stroke();
+  g.restore();
 }
 /* The Geosteering tab fills the window: whatever is left under the Well logs card is split evenly between the logs and the TVD chart. */
 const GEO = { logH: 300, tvdH: 300, trackH: (i, n) => { const u = Math.max(44, (GEO.logH - 30) / n); return Math.round(i === n - 1 ? u + 30 : u); } };
@@ -396,6 +466,8 @@ $('#actKind').onchange = e => { if (!state.actual) return; if (e.target.value ==
 $('#actTrue').onchange = e => { if (state.actual) { state.actual.trueNorth = e.target.checked; recalc(); } };
 
 $('#geoZone').onchange = e => { state.geoZone = e.target.value || null; autosave(); drawGeo(); };
+$('#geoCurve').onchange = e => { state.geoCurve = e.target.value || null; autosave(); drawGeo(); };
+$('#geoMap').onchange = e => { state.geoMap = e.target.checked; autosave(); drawGeo(); };
 
 /* Exports: the station-by-station comparison, and a short text summary for the daily report. */
 $('#bActCsv').onclick = () => { if (ACT.rows) download(safeName() + (apiTag() ? '_' + apiTag() : '') + '_actual_vs_plan.csv', WP.actualCsv(ACT.rows, ACT.dev), 'text/csv'); };

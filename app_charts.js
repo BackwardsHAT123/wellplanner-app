@@ -72,7 +72,7 @@ function lineChart(canvasId, o) {
     }
   });
   (o.vlines || []).forEach(v => { if (v.x < xlo || v.x > xhi) return; g.strokeStyle = v.color; g.lineWidth = 1.5; g.setLineDash([6, 3]); g.beginPath(); g.moveTo(X(v.x), m.t); g.lineTo(X(v.x), m.t + ih); g.stroke(); g.setLineDash([]); });
-  c._lc = { m, iw, xlo, xhi };
+  c._lc = { m, iw, ih, w, h, xlo, xhi, X, Y: y => Yf(L, y) };   // X / Y let callers draw on top in chart coordinates (Y uses the left axis)
   if (o.cursor != null && o.cursor >= xlo && o.cursor <= xhi) {
     const cx = X(o.cursor); g.strokeStyle = muted; g.lineWidth = 1; g.setLineDash([4, 3]); g.beginPath(); g.moveTo(cx, m.t); g.lineTo(cx, m.t + ih); g.stroke(); g.setLineDash([]);
     o.series.forEach(s => {
