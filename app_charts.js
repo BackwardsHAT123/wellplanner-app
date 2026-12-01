@@ -68,7 +68,7 @@ function lineChart(canvasId, o) {
     g.restore();
   });
   o.series.forEach(s => {
-    const r = (s.axis || 'left') === 'right' ? R : L; g.strokeStyle = s.color; g.lineWidth = s.dash ? 1 : 2; g.setLineDash(s.dash || []); g.beginPath();
+    const r = (s.axis || 'left') === 'right' ? R : L; g.strokeStyle = s.color; g.lineWidth = s.width || (s.dash ? 1 : 2); g.setLineDash(s.dash || []); g.beginPath();
     s.pts.forEach((p, i) => i ? g.lineTo(X(p[0]), Yf(r, p[1])) : g.moveTo(X(p[0]), Yf(r, p[1]))); g.stroke(); g.setLineDash([]);
     if (s.tag && s.pts.length) { const p = s.pts[0], y = Yf(r, p[1]); g.fillStyle = s.color; g.textAlign = 'left'; g.font = '10px -apple-system,Segoe UI,system-ui,sans-serif'; g.fillText(s.tag, Math.max(X(p[0]), m.l) + 4, y - 3); }
   });

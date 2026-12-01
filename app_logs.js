@@ -167,7 +167,7 @@ function drawGeoTvd(lo, hi, anyRight) {
   zs.value = want; zs.disabled = !tops.length;
   geoCurvePick();
   const kmd = path.filter(r => r.md >= lo && r.md <= hi).map(r => r.md);
-  tops.forEach(t => series.push({ name: t.name, tag: t.name, color: t.name === want ? css('--good') : css('--muted'), dash: [4, 3], noScale: true, noLegend: true,
+  tops.forEach(t => series.push({ name: t.name, tag: t.name, color: t.name === want ? css('--good') : css('--muted'), dash: t.name === want ? [8, 4] : [4, 3], width: t.name === want ? 2.5 : 1, noScale: true, noLegend: true,
     pts: (kmd.length ? kmd : [lo, hi]).map(md => { const r = WP.planAtMd(path, md); return [md, WP.topTvdAt(t, r.northing, r.easting, state.surface)]; }) }));
   const land = geoLandMd(path, !!sv), z = want ? WP.inZone(path, tops, state.surface, want, land, null) : null, ft = v => Math.round(v).toLocaleString();
   $('#geoZoneStat').textContent = z && z.total ? `In zone ${(100 * z.inside / z.total).toFixed(1)}% · ${ft(z.inside)} ft  (above ${ft(z.above)} ft, below ${ft(z.below)} ft, ${land != null ? 'landing ' + ft(land) : 'MD ' + ft(path[0].md)} to TD ${ft(path[path.length - 1].md)})` : '';
@@ -179,7 +179,7 @@ function drawGeoTvd(lo, hi, anyRight) {
   geoCurveOnPath(g, cv._lc, along, lo, hi);
   if (hi - lo <= GEO_TOPS_OVER && state.geoCurve) {      // zoomed in: tops back over the curve band (same dashes, colours and names as below)
     const lc = cv._lc; g.save(); g.beginPath(); g.rect(lc.m.l, lc.m.t, lc.iw, lc.ih); g.clip();
-    series.filter(s => s.tag).forEach(s => { if (!s.pts.length) return; g.strokeStyle = s.color; g.lineWidth = 1; g.setLineDash(s.dash || []); g.beginPath();
+    series.filter(s => s.tag).forEach(s => { if (!s.pts.length) return; g.strokeStyle = s.color; g.lineWidth = s.width || 1; g.setLineDash(s.dash || []); g.beginPath();
       s.pts.forEach((p, i) => i ? g.lineTo(lc.X(p[0]), lc.Y(p[1])) : g.moveTo(lc.X(p[0]), lc.Y(p[1]))); g.stroke(); g.setLineDash([]);
       const y = lc.Y(s.pts[0][1]); g.fillStyle = s.color; g.textAlign = 'left'; g.font = '10px -apple-system,Segoe UI,system-ui,sans-serif'; g.fillText(s.tag, Math.max(lc.X(s.pts[0][0]), lc.m.l) + 4, y - 3); });
     g.restore();
