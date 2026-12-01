@@ -688,7 +688,7 @@ td.bad{color:var(--warn);font-weight:700}
     </div>
     <div class="card"><h3>TVD vs MD chart</h3><label class="chk" title="Small plan view in the upper right of the TVD vs MD chart, with a marker at the MD under the cursor"><input type="checkbox" id="geoMap"><span>Plan view map in the upper right, tracking the cursor MD</span></label></div>
     <div class="card" id="geoTgtCard"><h3>Target lines</h3>
-      <div class="hint help" style="margin:0 0 6px">Paste the target line as the wellsite geologist sends it, one per line, e.g. <i>Lateral Target 8223. TVD @ VS=0' is 7,661 with a dip rate of 89.58°, window +5'/-5'</i>. The dip is an inclination-style dip: 90° is flat, below 90° the target goes deeper along the vertical section, above 90° it comes up. The line is drawn on the TVD vs MD chart at the vertical section of the wellbore at each MD (actual survey and projection, then the plan), the newest shown target in magenta with its window shaded, older ones as thin dashed lines. Saved with the well.</div>
+      <div class="hint help" style="margin:0 0 6px">Paste the target line as the wellsite geologist sends it, one per line, e.g. <i>Lateral Target 8223. TVD @ VS=0' is 7,661 with a dip rate of 89.58°, window +5'/-5'</i>. The dip is an inclination-style dip: 90° is flat, below 90° the target goes deeper along the vertical section, above 90° it comes up. The line is drawn on the TVD vs MD chart at the vertical section of the wellbore at each MD (actual survey and projection, then the plan), starting at the MD in its name (Lateral Target 8223 = issued at 8,223 ft MD). The latest shown target is magenta with its window shaded and runs on to TD; earlier ones are thin dashed lines that stop where the next one starts. Saved with the well.</div>
       <textarea id="geoTgtText" rows="2" style="width:100%;font-size:13px" placeholder="Lateral Target 8223. TVD @ VS=0' is 7,661 with a dip rate of 89.58°, window +5'/-5'"></textarea>
       <div class="toolbar"><button id="bGeoTgtAdd">Add target line</button></div>
       <div id="geoTgtMsg" class="hint" style="margin:4px 0 0"></div>
@@ -923,20 +923,20 @@ td.bad{color:var(--warn);font-weight:700}
 
 <div id="wallPrint"></div>
 <!-- ?v=dev is replaced with a hash of the code by tools/publish_public.sh, so browsers never mix cached old and new files -->
-<script src="core.js?v=9d64780910"></script>
+<script src="core.js?v=0c255b357e"></script>
 <script src="assets/wall_logo.js"></script>
-<script src="app_main.js?v=9d64780910"></script>
-<script src="app_uncertainty.js?v=9d64780910"></script>
-<script src="app_3d.js?v=9d64780910"></script>
-<script src="app_charts.js?v=9d64780910"></script>
-<script src="app_logs.js?v=9d64780910"></script>
-<script src="app_seismic.js?v=9d64780910"></script>
-<script src="app_wall.js?v=9d64780910"></script>
-<script src="app_versions.js?v=9d64780910"></script>
-<script src="app_td.js?v=9d64780910"></script>
-<script src="app_project.js?v=9d64780910"></script>
-<script src="app_layout.js?v=9d64780910"></script>
-<script src="app_library.js?v=9d64780910"></script>
-<script src="app_sync.js?v=9d64780910"></script>
+<script src="app_main.js?v=0c255b357e"></script>
+<script src="app_uncertainty.js?v=0c255b357e"></script>
+<script src="app_3d.js?v=0c255b357e"></script>
+<script src="app_charts.js?v=0c255b357e"></script>
+<script src="app_logs.js?v=0c255b357e"></script>
+<script src="app_seismic.js?v=0c255b357e"></script>
+<script src="app_wall.js?v=0c255b357e"></script>
+<script src="app_versions.js?v=0c255b357e"></script>
+<script src="app_td.js?v=0c255b357e"></script>
+<script src="app_project.js?v=0c255b357e"></script>
+<script src="app_layout.js?v=0c255b357e"></script>
+<script src="app_library.js?v=0c255b357e"></script>
+<script src="app_sync.js?v=0c255b357e"></script>
 </body>
 </html>

@@ -193,23 +193,27 @@ function drawGeoTvd(lo, hi, anyRight) {
   g.restore();
 }
 /* Wellsite geologist's target lines (state.tgtLines, parsed by WP.parseTgtLines) as TVD chart series: each shown line at the vertical
- * section of the wellbore at each MD (actual plus projection, then the plan past its end). The newest shown one is the live target:
- * thick magenta, named, window edges dashed; older shown ones thin dashed. Returns the live window's edges for geoTgtBand, or null. */
+ * section of the wellbore at each MD (actual plus projection, then the plan past its end), from the MD it was issued at. In MD order,
+ * the deepest-issued shown line is the live target: thick magenta, named, window shaded with dashed edges, on to TD. Older shown
+ * lines are thin dashed and stop where the next one takes over. Returns the live window's edges for geoTgtBand, or null. */
 const TGT_COL = '#d946ef';
 function geoTgtSeries(series, along, pl, lo, hi) {
-  const ts = (state.tgtLines || []).filter(t => t.on !== false); if (!ts.length || !along || !along.length) return null;
+  const ts = (state.tgtLines || []).map((t, i) => ({ t, i })).filter(o => o.t.on !== false)
+    .sort((a, b) => (a.t.md != null ? a.t.md : -Infinity) - (b.t.md != null ? b.t.md : -Infinity) || a.i - b.i).map(o => o.t);   // no MD: as pasted, first
+  if (!ts.length || !along || !along.length) return null;
   const end = along[along.length - 1].md, path = pl && pl.length && pl[pl.length - 1].md > end ? along.concat(pl.filter(r => r.md > end)) : along;
-  const mds = [lo].concat(path.filter(r => r.md > lo && r.md < hi).map(r => r.md), [hi]), vs = mds.map(md => WP.planAtMd(path, md).vs);
-  const line = (t, d) => mds.map((md, i) => [md, WP.tgtTvd(t, vs[i]) + d]);
+  const span = (a, b) => [a].concat(path.filter(r => r.md > a && r.md < b).map(r => r.md), [b]);
   let band = null;
   ts.forEach((t, k) => {
-    const live = k === ts.length - 1;
-    if (!live) { series.push({ name: t.name, tag: t.name, color: TGT_COL, dash: [3, 4], width: 1, noScale: true, noLegend: true, pts: line(t, 0) }); return; }
+    const live = k === ts.length - 1, nx = ts[k + 1], a = Math.max(lo, t.md != null ? t.md : -Infinity), b = Math.min(hi, !live && nx.md != null ? nx.md : Infinity);
+    if (!(b > a)) return;
+    const mds = span(a, b), vs = mds.map(md => WP.planAtMd(path, md).vs), line = d => mds.map((md, i) => [md, WP.tgtTvd(t, vs[i]) + d]);
+    if (!live) { series.push({ name: t.name, tag: t.name, color: TGT_COL, dash: [3, 4], width: 1, noScale: true, noLegend: true, pts: line(0) }); return; }
     if (t.up != null && t.dn != null) {
-      band = { top: line(t, -t.up), bot: line(t, t.dn) };
+      band = { top: line(-t.up), bot: line(t.dn) };
       series.push({ name: '', color: TGT_COL, dash: [5, 3], width: 1, noScale: true, noLegend: true, pts: band.top }, { name: '', color: TGT_COL, dash: [5, 3], width: 1, noScale: true, noLegend: true, pts: band.bot });
     }
-    series.push({ name: t.name, tag: t.name, color: TGT_COL, width: 2.5, noScale: true, pts: line(t, 0) });
+    series.push({ name: t.name, tag: t.name, color: TGT_COL, width: 2.5, noScale: true, pts: line(0) });
   });
   return band;
 }
@@ -222,8 +226,9 @@ function geoTgtBand(g, P, b) {
 /* Target lines card in the Well logs panel: one row per line, newest last, with a show switch and remove. */
 function renderTgt() {
   const ts = state.tgtLines || [], ft = v => fmt(v, v % 1 ? 1 : 0);
+  ts.forEach(t => { if (t.md === undefined) { const m = /target\s*#?\s*([\d,]+(?:\.\d+)?)/i.exec(t.name || ''), v = m ? parseFloat(m[1].replace(/,/g, '')) : NaN; t.md = v >= 500 ? v : null; } });   // lines added before the MD was read
   $('#geoTgtList').innerHTML = ts.length ? `<div style="display:grid;grid-template-columns:auto 1fr auto;gap:4px 10px;align-items:center;margin-top:8px;font-size:14px">` + ts.map((t, i) =>
-    `<input type="checkbox" data-tgo="${i}"${t.on !== false ? ' checked' : ''} title="Show on the TVD vs MD chart"><span><b>${esc(t.name)}</b> <span class="mut">TVD ${ft(t.tvd0)} at VS ${ft(t.vs0)} · dip ${t.dip}° (${(Math.tan((90 - t.dip) * Math.PI / 180) * 100).toFixed(2)} ft per 100 ft ${t.dip < 90 ? 'down' : t.dip > 90 ? 'up' : 'flat'})${t.up != null ? ` · window +${ft(t.up)}/−${ft(t.dn)}` : ''}</span></span><button class="small ghost" data-tgx="${i}" title="Remove this target line">×</button>`).join('') + '</div>' : '';
+    `<input type="checkbox" data-tgo="${i}"${t.on !== false ? ' checked' : ''} title="Show on the TVD vs MD chart"><span><b>${esc(t.name)}</b> <span class="mut">${t.md != null ? `from MD ${ft(t.md)} · ` : ''}TVD ${ft(t.tvd0)} at VS ${ft(t.vs0)} · dip ${t.dip}° (${(Math.tan((90 - t.dip) * Math.PI / 180) * 100).toFixed(2)} ft per 100 ft ${t.dip < 90 ? 'down' : t.dip > 90 ? 'up' : 'flat'})${t.up != null ? ` · window +${ft(t.up)}/−${ft(t.dn)}` : ''}</span></span><button class="small ghost" data-tgx="${i}" title="Remove this target line">×</button>`).join('') + '</div>' : '';
 }
 /* In-zone share in the KPI row (Geosteering tab): same numbers as the line in the TVD chart title. */
 function geoZoneKpi() {

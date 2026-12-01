@@ -1330,7 +1330,8 @@
   /* Target lines as the wellsite geologist sends them, one per line, e.g.
    * "Lateral Target 8223. TVD @ VS=0' is 7,661 with a dip rate of 89.58°, window +5'/-5'".
    * The dip is an inclination-style dip: 90° = flat, below 90° the beds go down (TVD grows with VS), above 90° they come up.
-   * Returns { lines: [{ name, vs0, tvd0, dip, up, dn }], errs: [{ line, msg }] }; up and dn are the window above and below (ft). */
+   * The number after "Target" is the MD the line was issued at and applies from (null when under 500, i.e. a target number).
+   * Returns { lines: [{ name, md, vs0, tvd0, dip, up, dn }], errs: [{ line, msg }] }; up and dn are the window above and below (ft). */
   function parseTgtLines(text) {
     const num = s => parseFloat(String(s).replace(/,/g, '')), out = { lines: [], errs: [] };
     String(text || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean).forEach(line => {
@@ -1344,7 +1345,8 @@
       const w = line.match(/window\s*\+?\s*([\d.]+)\s*(?:'|ft)?\s*\/\s*-?\s*([\d.]+)/i), pm = line.match(/window\s*(?:\+\/-|±)\s*([\d.]+)/i);
       if (w) { up = num(w[1]); dn = num(w[2]); } else if (pm) up = dn = num(pm[1]);
       const nm = line.match(/^(.*?)(?:[.,;:]\s+|\s+(?=TVD))/i);
-      out.lines.push({ name: (nm && nm[1].trim()) || 'Target', vs0: num(tv[1]), tvd0: num(tv[2]), dip, up, dn });
+      const name = (nm && nm[1].trim()) || 'Target', mm = name.match(/target\s*#?\s*([\d,]+(?:\.\d+)?)/i), md = mm ? num(mm[1]) : NaN;
+      out.lines.push({ name, md: md >= 500 ? md : null, vs0: num(tv[1]), tvd0: num(tv[2]), dip, up, dn });   // "Lateral Target 8223": issued at 8,223 ft MD (small numbers are target numbers)
     });
     return out;
   }
