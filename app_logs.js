@@ -44,6 +44,7 @@ $('#logHead').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.pre
 function renderLogs() {
   { const L = logsOf(state), n = L ? L.curves.length : 0; $('#logCount').textContent = n ? n + ' curve' + (n === 1 ? '' : 's') : 'no logs'; }
   renderLogPick();
+  $('#geoMap').checked = state.geoMap !== false;   // TVD chart map switch, kept in this panel
   const L = logsOf(state), cs = L ? L.curves : [];
   $('#bLogClear').hidden = !cs.length;
   const opts = t => ['<option value="0">Hidden</option>'].concat([1, 2, 3, 4, 5, 6].map(k => `<option value="${k}"${k === t ? ' selected' : ''}>Track ${k}</option>`)).join('').replace('<option value="0">', `<option value="0"${t === 0 ? ' selected' : ''}>`);
