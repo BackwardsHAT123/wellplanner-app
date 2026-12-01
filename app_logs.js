@@ -45,6 +45,7 @@ function renderLogs() {
   { const L = logsOf(state), n = L ? L.curves.length : 0; $('#logCount').textContent = n ? n + ' curve' + (n === 1 ? '' : 's') : 'no logs'; }
   renderLogPick();
   $('#geoMap').checked = state.geoMap !== false;   // TVD chart map switch, kept in this panel
+  if (typeof renderSeis === 'function') renderSeis();
   const L = logsOf(state), cs = L ? L.curves : [];
   $('#bLogClear').hidden = !cs.length;
   const opts = t => ['<option value="0">Hidden</option>'].concat([1, 2, 3, 4, 5, 6].map(k => `<option value="${k}"${k === t ? ' selected' : ''}>Track ${k}</option>`)).join('').replace('<option value="0">', `<option value="0"${t === 0 ? ' selected' : ''}>`);
@@ -172,7 +173,7 @@ function drawGeoTvd(lo, hi, anyRight) {
   const land = geoLandMd(path, !!sv), z = want ? WP.inZone(path, tops, state.surface, want, land, null) : null, ft = v => Math.round(v).toLocaleString();
   GEO.zone = want ? { name: want, z } : null; geoZoneKpi();
   $('#geoZoneStat').textContent = z && z.total ? `In zone ${(100 * z.inside / z.total).toFixed(1)}% · ${ft(z.inside)} ft  (above ${ft(z.above)} ft, below ${ft(z.below)} ft, ${land != null ? 'landing ' + ft(land) : 'MD ' + ft(path[0].md)} to TD ${ft(path[path.length - 1].md)})` : '';
-  lineChart('cvGeoTvd', { xl: 'Measured depth (ft)', xrange: [lo, hi], padRight: anyRight, dropLines: true, cursor: ACT.hov ? ACT.hov.md : null, series });
+  lineChart('cvGeoTvd', { xl: 'Measured depth (ft)', xrange: [lo, hi], padRight: anyRight, dropLines: true, cursor: ACT.hov ? ACT.hov.md : null, series, under: typeof seisUnder === 'function' ? seisUnder : null });
   const cv = $('#cvGeoTvd'); if (!cv._lc || !cv.offsetParent) return;
   const g = cv.getContext('2d'); g.save(); g.setTransform(window.devicePixelRatio || 1, 0, 0, window.devicePixelRatio || 1, 0, 0);
   // the path the curve rides on and the map marker follows: actual survey plus its projection to the bit, else the plan
@@ -361,10 +362,10 @@ $('#logCard').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.id === 'bLogCancel') { LOG.pending = null; renderLogPick(); return; }
   if (b.id === 'bLogAll' || b.id === 'bLogNone') { $$('#logPick [data-lp]').forEach(c => { c.checked = b.id === 'bLogAll'; }); return; }
-  if (b.id === 'bLogClear') { if (confirm('Remove all well logs from this well?')) { setLogs(state, null); logChanged(); logMsg(''); } return; }
+  if (b.id === 'bLogClear') { if (confirm('Remove all well logs from this well?')) { const S = logsOf(state) && logsOf(state).seis; setLogs(state, S ? { curves: [], seis: S } : null); logChanged(); logMsg(''); } return; }   // the seismic section stays
   if (b.dataset.ls !== undefined) { openScaleEditor(+b.dataset.ls); return; }
   if (b.dataset.lf !== undefined) { openFillEditor(+b.dataset.lf); return; }
-  if (b.dataset.ld !== undefined) { const L = logsOf(state); L.curves.splice(+b.dataset.ld, 1); if (!L.curves.length) setLogs(state, null); logChanged(); return; }
+  if (b.dataset.ld !== undefined) { const L = logsOf(state); L.curves.splice(+b.dataset.ld, 1); if (!L.curves.length && !L.seis) setLogs(state, null); logChanged(); return; }
   if (b.id === 'bLogGo') {
     const p = LOG.pending, picks = $$('#logPick [data-lp]').filter(c => c.checked).map(c => +c.dataset.lp);
     if (!picks.length) { logMsg('Tick at least one curve to import.'); return; }

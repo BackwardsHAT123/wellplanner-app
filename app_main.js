@@ -105,7 +105,8 @@ const padRotShown = () => { const v = +WP.norm360(-(project.pad.rot || 0)).toFix
 function autosave() {
   if (typeof syncVer === 'function') syncVer(state);
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => { try { saveLogsLocal(); localStorage.setItem(LS_KEY, JSON.stringify(project)); } catch (e) {} if (typeof histPush === 'function') histPush(); if (typeof renderVers === 'function') renderVers(); }, 300);
+  saveTimer = setTimeout(() => { try { saveLogsLocal(); } catch (e) {} try { localStorage.setItem(LS_KEY, JSON.stringify(project)); } catch (e) {}   // a full logs key (big logs or seismic) must not stop the project saving
+    if (typeof histPush === 'function') histPush(); if (typeof renderVers === 'function') renderVers(); }, 300);
 }
 
 /* ================= helpers ================= */

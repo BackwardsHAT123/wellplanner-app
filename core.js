@@ -1288,7 +1288,46 @@
     return lo;
   }
 
-  const api = { parseTopsText, tdPrep, tdRun, torqueDrag, maxSlideWob, TD_OPS, resolveTops, actualCsv, compactJson, colorAt, inZone, projectAhead, rejoinPlan, parseLAS, parseLogCSV, packLogCurve, logDepth, logRange, logSeries, ringFootage, formationMds, topTvdAt, toolFace, wallSectionRows, parseActualText, surveyToSections, actualSurvey, planAtMd, planVsActual, ERR_PRESETS, errorModel, sigmaAlong, separationSF, D2R, R2D, norm360, radius, dirVec, buildStations, computeSurvey, geom, solve2D,
+  /* ---- seismic section registration ----
+   * A screen capture of a time section along the planned track: image x is distance along the track (constant scale), image y is
+   * two-way time. hAlong gives the plan's horizontal distance along the track at every station (sum of the horizontal steps),
+   * so a section that bends with the well is still a straight line in x. */
+  function hAlong(survey) {
+    const h = [0]; for (let i = 1; i < survey.length; i++) h.push(h[i - 1] + Math.hypot(survey[i].n - survey[i - 1].n, survey[i].e - survey[i - 1].e));
+    return h;
+  }
+  /* horizontal distance along the track at a measured depth (beyond TD it keeps growing one for one, as in a lateral) */
+  function hAtMd(survey, h, md) {
+    const n = survey.length; if (md <= survey[0].md) return h[0];
+    if (md >= survey[n - 1].md) { const a = survey[n - 1]; return h[n - 1] + (md - a.md) * Math.sin(a.inc * D2R); }
+    let lo = 0, hi = n - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (survey[m].md <= md) lo = m; else hi = m; }
+    return h[lo] + (md - survey[lo].md) / (survey[hi].md - survey[lo].md) * (h[hi] - h[lo]);
+  }
+  /* Fits the picks {px, py, h, tvd} (image pixel, along-track ft, TVD ft). Sideways: least-squares px = a + b*h, with each pick's
+   * miss in ft (needs two picks at different h). Down: TVD against image y, straight between neighbouring picks (constant
+   * interval velocity) and carried on past the shallowest and deepest pick with the end intervals' slope. ys gives the
+   * breakpoints [py, tvd] from image top (y0) to bottom (y1). Returns { err } when the picks cannot be used. */
+  function seisFit(picks, y0, y1) {
+    const P = picks.filter(p => [p.px, p.py, p.h, p.tvd].every(Number.isFinite));
+    if (P.length < 2) return { err: 'Pick at least two points.' };
+    const n = P.length, mh = P.reduce((s, p) => s + p.h, 0) / n, mx = P.reduce((s, p) => s + p.px, 0) / n;
+    const sxx = P.reduce((s, p) => s + (p.h - mh) ** 2, 0), sxy = P.reduce((s, p) => s + (p.h - mh) * (p.px - mx), 0);
+    if (!(sxx > 1)) return { err: 'The picks are at the same distance along the well: pick points further apart.' };
+    const b = sxy / sxx, a = mx - b * mh; if (!(Math.abs(b) > 1e-9)) return { err: 'The picks do not spread across the image.' };
+    const res = P.map(p => (p.px - (a + b * p.h)) / b);                   // ft along the track
+    const Q = P.slice().sort((p, q) => p.py - q.py);
+    for (let i = 1; i < Q.length; i++) if (!(Q[i].py > Q[i - 1].py + 0.5) || !(Q[i].tvd > Q[i - 1].tvd)) return { err: 'Each deeper pick must also be lower on the image: check ' + (Q[i].label || 'the picks') + '.' };
+    const slope = (p, q) => (q.tvd - p.tvd) / (q.py - p.py), s0 = slope(Q[0], Q[1]), s1 = slope(Q[Q.length - 2], Q[Q.length - 1]);
+    const ys = [[y0, Q[0].tvd + (y0 - Q[0].py) * s0]].concat(Q.map(p => [p.py, p.tvd]), [[y1, Q[Q.length - 1].tvd + (y1 - Q[Q.length - 1].py) * s1]]).filter((v, i, arr) => i === 0 || v[0] > arr[i - 1][0]);
+    return { a, b, res, ys, ftPerPx: Q.slice(1).map((q, i) => slope(Q[i], q)) };
+  }
+  /* image y for a TVD on a fit's breakpoints (inverse of the straight pieces) */
+  function seisPy(fit, tvd) {
+    const ys = fit.ys; let i = 1; while (i < ys.length - 1 && ys[i][1] < tvd) i++;
+    const p = ys[i - 1], q = ys[i]; return p[0] + (tvd - p[1]) / (q[1] - p[1]) * (q[0] - p[0]);
+  }
+
+  const api = { hAlong, hAtMd, seisFit, seisPy, parseTopsText, tdPrep, tdRun, torqueDrag, maxSlideWob, TD_OPS, resolveTops, actualCsv, compactJson, colorAt, inZone, projectAhead, rejoinPlan, parseLAS, parseLogCSV, packLogCurve, logDepth, logRange, logSeries, ringFootage, formationMds, topTvdAt, toolFace, wallSectionRows, parseActualText, surveyToSections, actualSurvey, planAtMd, planVsActual, ERR_PRESETS, errorModel, sigmaAlong, separationSF, D2R, R2D, norm360, radius, dirVec, buildStations, computeSurvey, geom, solve2D,
     plssName, ptRingDist, sectionsNear, insetRing, ptInRing, pathFootage,
     planFromTargets, lateralSections, offsetGround, lastAtSection, parseSurveyText, separation, ptSegDist, padSlot, padSlots, spaceLaterals,
     CRS, FT_PER_M, toGrid, toLatLon, convergence, parsePair };

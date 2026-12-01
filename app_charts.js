@@ -39,6 +39,7 @@ function lineChart(canvasId, o) {
   if (!o.hideX) { for (let x = Math.ceil(xlo / sx) * sx; x <= xhi; x += sx) g.fillText(fmt(x, 0), X(x), m.t + ih + 14);
     g.fillText(o.xl, m.l + iw / 2, h - 4); }
   g.save(); g.beginPath(); g.rect(m.l, m.t, iw, ih); g.clip();
+  if (o.under) o.under(g, { m, iw, ih, xlo, xhi, X, Y: y => Yf(L, y) });   // a picture behind the curves (seismic on the Geosteering TVD chart)
   (o.hlines || []).forEach(l => {                    // dashed horizontal reference lines with a label
     const r = (l.axis || 'left') === 'right' ? R : L, y = Yf(r, l.y);
     g.strokeStyle = l.color; g.setLineDash([5, 4]);
