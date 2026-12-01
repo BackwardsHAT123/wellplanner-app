@@ -610,7 +610,9 @@ function renderPlanSummary(mm) {
     const w = misses.reduce((a, b) => (b.d - b.tol > a.d - a.tol ? b : a));
     html += st('Target miss', fmt(w.d, 1), 'ft · ' + esc(w.label), w.d > w.tol);
   }
+  html += `<div class="stat" id="kpiZone" data-mods="geo"${typeof LAYOUT !== 'undefined' && LAYOUT.tab === 'geo' ? '' : ' hidden'}></div>`;   // Geosteering only; filled by geoZoneKpi
   $('#stats').innerHTML = html;
+  if (typeof geoZoneKpi === 'function') geoZoneKpi();
 }
 
 /* every tab and plot; each skips itself when its tab is hidden */

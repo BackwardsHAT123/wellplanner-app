@@ -170,6 +170,7 @@ function drawGeoTvd(lo, hi, anyRight) {
   tops.forEach(t => series.push({ name: t.name, tag: t.name, color: t.name === want ? css('--good') : css('--muted'), dash: t.name === want ? [8, 4] : [4, 3], width: t.name === want ? 2.5 : 1, noScale: true, noLegend: true,
     pts: (kmd.length ? kmd : [lo, hi]).map(md => { const r = WP.planAtMd(path, md); return [md, WP.topTvdAt(t, r.northing, r.easting, state.surface)]; }) }));
   const land = geoLandMd(path, !!sv), z = want ? WP.inZone(path, tops, state.surface, want, land, null) : null, ft = v => Math.round(v).toLocaleString();
+  GEO.zone = want ? { name: want, z } : null; geoZoneKpi();
   $('#geoZoneStat').textContent = z && z.total ? `In zone ${(100 * z.inside / z.total).toFixed(1)}% · ${ft(z.inside)} ft  (above ${ft(z.above)} ft, below ${ft(z.below)} ft, ${land != null ? 'landing ' + ft(land) : 'MD ' + ft(path[0].md)} to TD ${ft(path[path.length - 1].md)})` : '';
   lineChart('cvGeoTvd', { xl: 'Measured depth (ft)', xrange: [lo, hi], padRight: anyRight, dropLines: true, cursor: ACT.hov ? ACT.hov.md : null, series });
   const cv = $('#cvGeoTvd'); if (!cv._lc || !cv.offsetParent) return;
@@ -186,6 +187,14 @@ function drawGeoTvd(lo, hi, anyRight) {
   }
   if (state.geoMap !== false) geoMapInset(g, cv._lc, sv, pl, along, lo, hi);
   g.restore();
+}
+/* In-zone share in the KPI row (Geosteering tab): same numbers as the line in the TVD chart title. */
+function geoZoneKpi() {
+  const el = $('#kpiZone'); if (!el) return;
+  const zz = GEO.zone, z = zz && zz.z, ft = v => Math.round(v).toLocaleString();
+  el.innerHTML = `<div class="k">${zz ? 'In ' + esc(zz.name) : 'In zone'}</div><div class="v">` + (z && z.total ? `${(100 * z.inside / z.total).toFixed(1)} <small>%</small>`   // short, so it fits on the KPI row
+    : `– <small>${zz ? 'no lateral' : 'no target zone'}</small>`) + `</div>`;
+  el.title = z && z.total ? `From the landing point to TD: inside ${ft(z.inside)} ft, above ${ft(z.above)} ft, below ${ft(z.below)} ft` : 'Pick a Target zone on the TVD vs MD chart';
 }
 /* Where the Target zone count starts, whatever the zoom: the plan's Landing point (or first target). On the actual survey it is the
  * first station that reaches the plan's landing inclination less 2°, so an early or late landing is measured as drilled; until the
