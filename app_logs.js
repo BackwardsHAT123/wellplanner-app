@@ -186,9 +186,10 @@ function geoCurvePick() {
   s.value = state.geoCurve && cs.some(c => c.name === state.geoCurve) ? state.geoCurve : ''; s.disabled = !cs.length;
   $('#geoMap').checked = state.geoMap !== false;
 }
-/* Draws the chosen log curve as a trace rising above the wellbore on the TVD chart: zero of the curve's axis sits on the path,
- * the top of its axis 22% of the chart height above it. Range and log scale come from the curve's scale (or its default),
- * otherwise from the 5th to 95th percentile of the samples on screen. The fill uses the curve's colour fill when it is on. */
+/* Draws the chosen log curve as a trace rising off the wellbore on the TVD chart, square to the path as drawn on screen: zero of the
+ * curve's axis sits on the path, the top of its axis 22% of the chart height away. Range and log scale come from the curve's scale
+ * (or its default), otherwise from the 5th to 95th percentile of the samples on screen. The fill uses the curve's colour fill when on.
+ * Where the band overlaps itself (landing curve, porpoising) the deeper MD is drawn last, so it sits on top. */
 function geoCurveOnPath(g, lc, path, lo, hi) {
   const L = logsOf(state), c = L && state.geoCurve ? L.curves.find(x => x.name === state.geoCurve) : null;
   if (!c || !path || path.length < 2) return;
@@ -201,14 +202,24 @@ function geoCurveOnPath(g, lc, path, lo, hi) {
   if (!(vhi > vlo)) vhi = vlo + 1;
   const amp = lc.ih * 0.22, f = v => { const u = lg ? Math.log10(Math.max(v, 1e-9)) : v; return Math.max(0, Math.min(1, (u - vlo) / (vhi - vlo))); };
   const col = logColor(c, L.curves.indexOf(c)), fill = c.fill && c.fill.on ? c.fill : null;
-  const xy = pts.map(p => { const x = lc.X(p[0]), y0 = lc.Y(WP.planAtMd(path, p[0]).tvd); return [x, y0, y0 - f(p[1]) * amp, p[1]]; });
-  g.save(); g.beginPath(); g.rect(lc.m.l, lc.m.t, lc.iw, lc.ih); g.clip();
-  g.globalAlpha = fill ? (fill.alpha == null ? 0.85 : fill.alpha) * 0.7 : 0.18;
-  for (let i = 0; i < xy.length - 1; i++) {        // filled band between the path and the curve, coloured by value like the log track
-    const p = xy[i], q = xy[i + 1]; g.fillStyle = fill ? colorAt(fill.stops, p[3]) : col;
-    g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(p[0], p[2]); g.lineTo(q[0] + 0.5, q[2]); g.lineTo(q[0] + 0.5, q[1]); g.closePath(); g.fill();
+  // the path on screen, then its direction from points about 6 px either side (smooths the kinks between survey stations)
+  const base = pts.map(p => [lc.X(p[0]), lc.Y(WP.planAtMd(path, p[0]).tvd)]), n = base.length, span = Math.max(1, Math.round(6 * n / lc.iw));
+  const xy = pts.map((p, i) => {
+    const u = base[Math.max(0, i - span)], w = base[Math.min(n - 1, i + span)], dx = w[0] - u[0], dy = w[1] - u[1], len = Math.hypot(dx, dy) || 1;
+    const nx = dy / len, ny = -dx / len, d = f(p[1]) * amp;       // MD always runs left to right, so (dy, -dx) is the upper side of the path
+    return [base[i][0], base[i][1], base[i][0] + nx * d, base[i][1] + ny * d, p[1]];
+  });
+  // solid colours, mixed with the background as the old see-through fill looked, so a deeper part fully covers a shallower one
+  const rgb = s => { s = String(s).trim(); if (s[0] === '#') { if (s.length === 4) s = '#' + [...s.slice(1)].map(ch => ch + ch).join(''); return [1, 3, 5].map(k => parseInt(s.slice(k, k + 2), 16)); } return (s.match(/[\d.]+/g) || [128, 128, 128]).slice(0, 3).map(Number); };
+  const bg = rgb(css('--panel')), al = fill ? (fill.alpha == null ? 0.85 : fill.alpha) * 0.7 : 0.18;
+  const mix = s => { const q = rgb(s); return `rgb(${q.map((v, k) => Math.round(v * al + bg[k] * (1 - al))).join(',')})`; }, flat = mix(col);
+  g.save(); g.beginPath(); g.rect(lc.m.l, lc.m.t, lc.iw, lc.ih); g.clip(); g.lineJoin = 'round';
+  for (let i = 0; i < xy.length - 1; i++) {        // in MD order: band piece, then its stretch of curve, so deeper pieces land on top
+    const p = xy[i], q = xy[i + 1], fc = fill ? mix(colorAt(fill.stops, p[4])) : flat;
+    g.fillStyle = fc; g.strokeStyle = fc; g.lineWidth = 0.8;
+    g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(p[2], p[3]); g.lineTo(q[2], q[3]); g.lineTo(q[0], q[1]); g.closePath(); g.fill(); g.stroke();
+    g.strokeStyle = col; g.lineWidth = 1.2; g.beginPath(); g.moveTo(p[2], p[3]); g.lineTo(q[2], q[3]); g.stroke();
   }
-  g.globalAlpha = 1; g.strokeStyle = col; g.lineWidth = 1.2; g.beginPath(); xy.forEach((p, i) => i ? g.lineTo(p[0], p[2]) : g.moveTo(p[0], p[2])); g.stroke();
   g.restore();
   const tv = v => fmt(v, v < 10 ? 1 : 0), tx = `${c.name} on path · ${tv(lg ? Math.pow(10, vlo) : vlo)} to ${tv(lg ? Math.pow(10, vhi) : vhi)}${lg ? ' (log)' : ''}`;
   g.font = '600 11px -apple-system,Segoe UI,system-ui,sans-serif'; g.textAlign = 'left'; const tw = g.measureText(tx).width + 10;
