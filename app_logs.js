@@ -15,6 +15,8 @@ function defaultFill(c, g) {                  // gamma ray gets the lithology ra
   return { on: true, alpha: 0.85, stops: [{ v: +lo.toFixed(2), c: '#ffe94d' }, { v: +(hi > lo ? hi : lo + 1).toFixed(2), c: '#8e44ad' }] };
 }
 const logGroup = name => LOG_DEF.findIndex(d => d[0].test(String(name).trim()));
+/* Axis used when a curve has no scale of its own: gamma ray 0-200 API, total gas on a log scale from 100 units. */
+function defaultScale(c) { const g = logGroup(c.name); return g === 0 ? { min: 0, max: 200 } : g === 1 ? { min: 100, max: null, log: true } : null; }
 const LOG_RED = '#e53935';
 function logColor(c, i) {                     // own colour if set; else GR follows the theme ink (black in light mode, white in dark), TG is red, the rest use the palette
   if (c.color) return c.color;
@@ -71,7 +73,7 @@ function drawLogs() {
   tr.forEach((t, i) => {
     const own = cs.filter(c => c.trk === t);
     lineChart('cvLog' + i, { padRight: anyRight, tops: topMarks, topLabels: i === 0, xl: 'Measured depth (ft)', hideX: i < tr.length - 1, right: own.length > 1, xrange: [lo, hi], vlines: LOGZ.mode === 2 ? [{ x: LOGZ.start, color: css('--accent') }] : [], dropLines: true, axisLabels: true, cursorTop: i === 0, cursor: ACT.hov ? ACT.hov.md : null,
-      series: own.map((c, k) => ({ name: c.name + (c.unit ? ' (' + c.unit + ')' : ''), label: c.name, color: logColor(c, L.curves.indexOf(c)), axis: k === 1 ? 'right' : 'left', scale: c.scale, fill: c.fill && c.fill.on ? c.fill : null, pts: WP.logSeries(c, lo, hi, 1500) })) });
+      series: own.map((c, k) => ({ name: c.name + (c.unit ? ' (' + c.unit + ')' : ''), label: c.name, color: logColor(c, L.curves.indexOf(c)), axis: k === 1 ? 'right' : 'left', scale: c.scale || defaultScale(c), fill: c.fill && c.fill.on ? c.fill : null, pts: WP.logSeries(c, lo, hi, 1500) })) });
   });
   drawGeoTvd(lo, hi, anyRight);
 }
@@ -81,7 +83,7 @@ function fillCss(f, w, lo, hi) {            // CSS gradient of a colour ramp, sp
   return 'linear-gradient(to right,' + st.map(s => `${s.c} ${Math.max(0, Math.min(100, (s.v - a) / sp * 100)).toFixed(1)}%`).join(',') + ')';
 }
 function openScaleEditor(idx) {
-  const cv = logsOf(state).curves[idx], snap = JSON.stringify([cv.scale || null, cv.color || null]), sc = cv.scale || (cv.scale = {});
+  const cv = logsOf(state).curves[idx], snap = JSON.stringify([cv.scale || null, cv.color || null]), sc = cv.scale || (cv.scale = defaultScale(cv) || {});
   const ov = document.createElement('div');
   ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000;display:flex;align-items:center;justify-content:center;padding:16px';
   ov.innerHTML = `<div style="background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:16px 18px;max-width:420px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.4)">
@@ -101,7 +103,7 @@ function openScaleEditor(idx) {
   $e('#scCol').oninput = e => { cv.color = e.target.value; live(); };
   $e('#scColDef').onclick = () => { delete cv.color; $e('#scCol').value = curCol(); live(); };
   $e('#scCancel').onclick = () => { const o = JSON.parse(snap); if (o[0]) cv.scale = o[0]; else delete cv.scale; if (o[1]) cv.color = o[1]; else delete cv.color; ov.remove(); live(); };
-  $e('#scDone').onclick = () => { if (sc.min == null && sc.max == null && !sc.log && !sc.rev) delete cv.scale; ov.remove(); live(); };
+  $e('#scDone').onclick = () => { if (sc.min == null && sc.max == null && !sc.log && !sc.rev && !defaultScale(cv)) delete cv.scale; ov.remove(); live(); };   // a curve with a default keeps an empty (automatic) scale, so clearing it does not snap back
 }
 function openFillEditor(idx) {
   const cv = logsOf(state).curves[idx], snap = JSON.stringify(cv.fill || null);

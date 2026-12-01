@@ -7,7 +7,7 @@ function lineChart(canvasId, o) {
   const c = $('#' + canvasId); if (!c.offsetParent) return;
   const { g, w, h } = setupCanvas(c);
   const ink = css('--ink'), muted = css('--muted'), grid = css('--grid');
-  const m = { l: 52, r: o.right || o.padRight ? 46 : 14, t: o.cursorTop ? 24 : 12, b: o.hideX ? 8 : 32 }, iw = w - m.l - m.r, ih = h - m.t - m.b;
+  const m = { l: 52, r: o.right || o.padRight ? 58 : 14, t: o.cursorTop ? 24 : 12, b: o.hideX ? 8 : 32 }, iw = w - m.l - m.r, ih = h - m.t - m.b;
   const ext = ax => {
     const ss = o.series.filter(s => (s.axis || 'left') === ax), sg = (ss.find(s => s.scale) || {}).scale || {}, num = v => v !== '' && v != null && isFinite(+v);
     let lo = Infinity, hi = -Infinity;
@@ -102,7 +102,7 @@ function lineChart(canvasId, o) {
       const L = ax === 'left'; let pos = m.t + ih / 2 + (L ? tot / 2 : -tot / 2);       // right-hand names read top to bottom
       ss.forEach((s, i) => {                         // axis titles, rotated, one per series in its colour
         g.save();
-        g.translate(L ? 11 : w - 6, pos + (L ? -1 : 1) * ws[i] / 2); g.rotate(L ? -Math.PI / 2 : Math.PI / 2);
+        g.translate(L ? 11 : w - 14, pos + (L ? -1 : 1) * ws[i] / 2); g.rotate(L ? -Math.PI / 2 : Math.PI / 2);
         g.fillStyle = s.color; g.textAlign = 'center'; g.font = '600 11px -apple-system,Segoe UI,system-ui,sans-serif';
         g.fillText(s.label || s.name, 0, 0);
         g.restore();
