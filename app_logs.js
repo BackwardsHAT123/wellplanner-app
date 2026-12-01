@@ -222,11 +222,6 @@ zmenu.onclick = e => {
     const from = b.dataset.zm === 'd5k' ? 5000 : casingMd(); if (from == null) return;
     LOGZ.mode = 0; LOGZ.start = null; LOGZ.lo = from; LOGZ.hi = null; drawLogs(); return;
   }
-  // log extent: the shallowest to the deepest sample of the curves shown on a track
-  if (b.dataset.zm === 'ext') {
-    const L = logsOf(state), rg = (L ? L.curves.filter(c => c.trk > 0) : []).map(c => WP.logRange(c)); if (!rg.length) return;
-    LOGZ.mode = 0; LOGZ.start = null; LOGZ.lo = Math.min(...rg.map(r => r[0])); LOGZ.hi = Math.max(...rg.map(r => r[1])); drawLogs(); return;
-  }
   // entire lateral: 400 ft above the Landing point (or the first target) down to the last measured depth
   const L = M.markers && (M.markers.find(m => m.label === 'Landing') || M.markers.find(m => m.label === 'Target'));
   const from = L ? L.row.md : (M.survey && M.survey.length ? M.survey[M.survey.length - 1].md : 0);

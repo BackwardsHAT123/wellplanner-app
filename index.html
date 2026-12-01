@@ -861,9 +861,9 @@ td.bad{color:var(--warn);font-weight:700}
   </div>
 
   <div class="pane" id="pane-geo">
-    <div class="card help pagehelp"><h3>About the Geosteering page</h3><ul><li><b>Well logs</b>: the curves from your LAS or CSV files against MD, one track per group. Hover to mark the same MD on the TVD chart and on the Plan vs actual views. The Tops switch draws the formation tops; Zoom shows an MD range you pick by clicking its start and end, everything below surface casing (taken as the last plan station at 0° inclination, i.e. the KOP), everything below 5,000 ft MD, the entire lateral, or the log extent (the shallowest to the deepest depth of the logs shown).</li><li><b>TVD vs MD</b>: the actual survey (and its projection) and the plan against the same MD axis as the logs, with the formation tops. Pick a <b>Target zone</b> to see the share of the drilled lateral inside it, above and below.</li><li>Import LAS files and choose tracks, scales and fills in the <b>Well logs</b> panel on the left.</li></ul><div class="mut">Click ? again to hide these notes. Inputs are in the icons down the left side.</div></div>
+    <div class="card help pagehelp"><h3>About the Geosteering page</h3><ul><li><b>Well logs</b>: the curves from your LAS or CSV files against MD, one track per group. Hover to mark the same MD on the TVD chart and on the Plan vs actual views. The Tops switch draws the formation tops; Zoom shows an MD range you pick by clicking its start and end, everything below surface casing (taken as the last plan station at 0° inclination, i.e. the KOP), everything below 5,000 ft MD, or the entire lateral.</li><li><b>TVD vs MD</b>: the actual survey (and its projection) and the plan against the same MD axis as the logs, with the formation tops. Pick a <b>Target zone</b> to see the share of the drilled lateral inside it, above and below.</li><li>Import LAS files and choose tracks, scales and fills in the <b>Well logs</b> panel on the left.</li></ul><div class="mut">Click ? again to hide these notes. Inputs are in the icons down the left side.</div></div>
     <div class="empty" id="geoEmpty" hidden>No logs or survey to show yet. Open <b>Well logs</b> in the left menu to import a LAS or CSV file.</div>
-    <div class="plot" id="logPlot" hidden><h4>Well logs <span>vs MD · hover to mark the same spot on the TVD chart and on the Plan vs actual views</span><span class="grow"></span><label class="chk" style="margin:0;font-size:14px;gap:6px;flex-direction:row;align-items:center"><input type="checkbox" id="logTopsOn" style="width:15px;height:15px;margin:0"><span>Tops</span></label><span class="zwrap" style="position:relative;display:inline-block;overflow:visible"><button class="small" id="bLogZoom" title="Zoom the log tracks: an interval you pick with two clicks, below surface casing, below 5,000 ft MD, the entire lateral, or the extent of the logs shown">Zoom ▾</button><div id="logZoomMenu" hidden style="position:absolute;right:0;top:100%;margin-top:4px;z-index:20;background:var(--panel);border:1px solid var(--line);border-radius:var(--r-sm);padding:4px;display:flex;flex-direction:column;gap:2px;min-width:170px"><button class="small ghost" data-zm="int" style="text-align:left" title="Click a start point, then an end point, on any log track">Interval (click start and end)</button><button class="small ghost" data-zm="csg" style="text-align:left" title="From the last vertical station of the plan (where it first leaves 0° inclination, taken as the surface casing point) to the last measured depth">Below surface casing</button><button class="small ghost" data-zm="d5k" style="text-align:left" title="From 5,000 ft MD to the last measured depth">Below 5,000 ft MD</button><button class="small ghost" data-zm="lat" style="text-align:left" title="From 400 ft above the Landing point (or the first target) to the last measured depth">Entire lateral</button><button class="small ghost" data-zm="ext" style="text-align:left" title="From the shallowest to the deepest depth of the logs shown on the tracks">Log extent</button></div></span><button class="small ghost" id="bLogZoomReset" hidden>Show all</button></h4><div id="logTracks"></div></div>
+    <div class="plot" id="logPlot" hidden><h4>Well logs <span>vs MD · hover to mark the same spot on the TVD chart and on the Plan vs actual views</span><span class="grow"></span><label class="chk" style="margin:0;font-size:14px;gap:6px;flex-direction:row;align-items:center"><input type="checkbox" id="logTopsOn" style="width:15px;height:15px;margin:0"><span>Tops</span></label><span class="zwrap" style="position:relative;display:inline-block;overflow:visible"><button class="small" id="bLogZoom" title="Zoom the log tracks: an interval you pick with two clicks, below surface casing, below 5,000 ft MD, or the entire lateral">Zoom ▾</button><div id="logZoomMenu" hidden style="position:absolute;right:0;top:100%;margin-top:4px;z-index:20;background:var(--panel);border:1px solid var(--line);border-radius:var(--r-sm);padding:4px;display:flex;flex-direction:column;gap:2px;min-width:170px"><button class="small ghost" data-zm="int" style="text-align:left" title="Click a start point, then an end point, on any log track">Interval (click start and end)</button><button class="small ghost" data-zm="csg" style="text-align:left" title="From the last vertical station of the plan (where it first leaves 0° inclination, taken as the surface casing point) to the last measured depth">Below surface casing</button><button class="small ghost" data-zm="d5k" style="text-align:left" title="From 5,000 ft MD to the last measured depth">Below 5,000 ft MD</button><button class="small ghost" data-zm="lat" style="text-align:left" title="From 400 ft above the Landing point (or the first target) to the last measured depth">Entire lateral</button></div></span><button class="small ghost" id="bLogZoomReset" hidden>Show all</button></h4><div id="logTracks"></div></div>
     <div class="plot" id="geoTvd" hidden><h4 style="flex-wrap:wrap;align-items:center">TVD vs MD <span>actual survey and plan · same MD axis as the logs above</span><span class="grow"></span><span id="geoZoneStat" style="font-weight:400;min-width:0"></span><label class="chk" style="margin:0;font-size:14px;gap:6px;flex-direction:row;align-items:center;flex:0 0 auto">Target zone <select id="geoZone" style="width:auto;max-width:200px;padding:1px 6px;font-size:14px"></select></label></h4><canvas id="cvGeoTvd" style="cursor:crosshair"></canvas></div>
   </div>
 
@@ -908,19 +908,19 @@ td.bad{color:var(--warn);font-weight:700}
 
 <div id="wallPrint"></div>
 <!-- ?v=dev is replaced with a hash of the code by tools/publish_public.sh, so browsers never mix cached old and new files -->
-<script src="core.js?v=5e8293b69e"></script>
+<script src="core.js?v=a71bf3d049"></script>
 <script src="assets/wall_logo.js"></script>
-<script src="app_main.js?v=5e8293b69e"></script>
-<script src="app_uncertainty.js?v=5e8293b69e"></script>
-<script src="app_3d.js?v=5e8293b69e"></script>
-<script src="app_charts.js?v=5e8293b69e"></script>
-<script src="app_logs.js?v=5e8293b69e"></script>
-<script src="app_wall.js?v=5e8293b69e"></script>
-<script src="app_versions.js?v=5e8293b69e"></script>
-<script src="app_td.js?v=5e8293b69e"></script>
-<script src="app_project.js?v=5e8293b69e"></script>
-<script src="app_layout.js?v=5e8293b69e"></script>
-<script src="app_library.js?v=5e8293b69e"></script>
-<script src="app_sync.js?v=5e8293b69e"></script>
+<script src="app_main.js?v=a71bf3d049"></script>
+<script src="app_uncertainty.js?v=a71bf3d049"></script>
+<script src="app_3d.js?v=a71bf3d049"></script>
+<script src="app_charts.js?v=a71bf3d049"></script>
+<script src="app_logs.js?v=a71bf3d049"></script>
+<script src="app_wall.js?v=a71bf3d049"></script>
+<script src="app_versions.js?v=a71bf3d049"></script>
+<script src="app_td.js?v=a71bf3d049"></script>
+<script src="app_project.js?v=a71bf3d049"></script>
+<script src="app_layout.js?v=a71bf3d049"></script>
+<script src="app_library.js?v=a71bf3d049"></script>
+<script src="app_sync.js?v=a71bf3d049"></script>
 </body>
 </html>
