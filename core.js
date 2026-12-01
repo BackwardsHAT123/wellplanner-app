@@ -1327,7 +1327,31 @@
     const p = ys[i - 1], q = ys[i]; return p[0] + (tvd - p[1]) / (q[1] - p[1]) * (q[0] - p[0]);
   }
 
-  const api = { hAlong, hAtMd, seisFit, seisPy, parseTopsText, tdPrep, tdRun, torqueDrag, maxSlideWob, TD_OPS, resolveTops, actualCsv, compactJson, colorAt, inZone, projectAhead, rejoinPlan, parseLAS, parseLogCSV, packLogCurve, logDepth, logRange, logSeries, ringFootage, formationMds, topTvdAt, toolFace, wallSectionRows, parseActualText, surveyToSections, actualSurvey, planAtMd, planVsActual, ERR_PRESETS, errorModel, sigmaAlong, separationSF, D2R, R2D, norm360, radius, dirVec, buildStations, computeSurvey, geom, solve2D,
+  /* Target lines as the wellsite geologist sends them, one per line, e.g.
+   * "Lateral Target 8223. TVD @ VS=0' is 7,661 with a dip rate of 89.58°, window +5'/-5'".
+   * The dip is an inclination-style dip: 90° = flat, below 90° the beds go down (TVD grows with VS), above 90° they come up.
+   * Returns { lines: [{ name, vs0, tvd0, dip, up, dn }], errs: [{ line, msg }] }; up and dn are the window above and below (ft). */
+  function parseTgtLines(text) {
+    const num = s => parseFloat(String(s).replace(/,/g, '')), out = { lines: [], errs: [] };
+    String(text || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean).forEach(line => {
+      const tv = line.match(/TVD\s*(?:@|at)?\s*VS\s*(?:=|of)?\s*(-?[\d,]*\.?\d+)\s*(?:'|ft)?\s*(?:is|=|:|of)?\s*([\d,]*\.?\d+)/i);
+      const dp = line.match(/dip(?:\s*rate)?\s*(?:of|=|:|is)?\s*([\d.]+)/i);
+      if (!tv) { out.errs.push({ line, msg: "no \"TVD @ VS=… is …\" found" }); return; }
+      if (!dp) { out.errs.push({ line, msg: 'no dip found' }); return; }
+      const dip = num(dp[1]);
+      if (!(dip > 45 && dip < 135)) { out.errs.push({ line, msg: `dip ${dp[1]}° is not an inclination-style dip (90° = flat)` }); return; }
+      let up = null, dn = null;
+      const w = line.match(/window\s*\+?\s*([\d.]+)\s*(?:'|ft)?\s*\/\s*-?\s*([\d.]+)/i), pm = line.match(/window\s*(?:\+\/-|±)\s*([\d.]+)/i);
+      if (w) { up = num(w[1]); dn = num(w[2]); } else if (pm) up = dn = num(pm[1]);
+      const nm = line.match(/^(.*?)(?:[.,;:]\s+|\s+(?=TVD))/i);
+      out.lines.push({ name: (nm && nm[1].trim()) || 'Target', vs0: num(tv[1]), tvd0: num(tv[2]), dip, up, dn });
+    });
+    return out;
+  }
+  /* TVD of a target line at a vertical section. */
+  function tgtTvd(t, vs) { return t.tvd0 + (vs - (t.vs0 || 0)) * Math.tan((90 - t.dip) * D2R); }
+
+  const api = { parseTgtLines, tgtTvd, hAlong, hAtMd, seisFit, seisPy, parseTopsText, tdPrep, tdRun, torqueDrag, maxSlideWob, TD_OPS, resolveTops, actualCsv, compactJson, colorAt, inZone, projectAhead, rejoinPlan, parseLAS, parseLogCSV, packLogCurve, logDepth, logRange, logSeries, ringFootage, formationMds, topTvdAt, toolFace, wallSectionRows, parseActualText, surveyToSections, actualSurvey, planAtMd, planVsActual, ERR_PRESETS, errorModel, sigmaAlong, separationSF, D2R, R2D, norm360, radius, dirVec, buildStations, computeSurvey, geom, solve2D,
     plssName, ptRingDist, sectionsNear, insetRing, ptInRing, pathFootage,
     planFromTargets, lateralSections, offsetGround, lastAtSection, parseSurveyText, separation, ptSegDist, padSlot, padSlots, spaceLaterals,
     CRS, FT_PER_M, toGrid, toLatLon, convergence, parsePair };
