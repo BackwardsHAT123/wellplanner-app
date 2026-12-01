@@ -169,8 +169,8 @@ function drawGeoTvd(lo, hi, anyRight) {
   const kmd = path.filter(r => r.md >= lo && r.md <= hi).map(r => r.md);
   tops.forEach(t => series.push({ name: t.name, tag: t.name, color: t.name === want ? css('--good') : css('--muted'), dash: [4, 3], noScale: true, noLegend: true,
     pts: (kmd.length ? kmd : [lo, hi]).map(md => { const r = WP.planAtMd(path, md); return [md, WP.topTvdAt(t, r.northing, r.easting, state.surface)]; }) }));
-  const z = want ? WP.inZone(path, tops, state.surface, want, lo, hi) : null, ft = v => Math.round(v).toLocaleString();
-  $('#geoZoneStat').textContent = z && z.total ? `In zone ${(100 * z.inside / z.total).toFixed(1)}% · ${ft(z.inside)} ft  (above ${ft(z.above)} ft, below ${ft(z.below)} ft, MD ${ft(lo)}–${ft(hi)})` : '';
+  const land = geoLandMd(path, !!sv), z = want ? WP.inZone(path, tops, state.surface, want, land, null) : null, ft = v => Math.round(v).toLocaleString();
+  $('#geoZoneStat').textContent = z && z.total ? `In zone ${(100 * z.inside / z.total).toFixed(1)}% · ${ft(z.inside)} ft  (above ${ft(z.above)} ft, below ${ft(z.below)} ft, ${land != null ? 'landing ' + ft(land) : 'MD ' + ft(path[0].md)} to TD ${ft(path[path.length - 1].md)})` : '';
   lineChart('cvGeoTvd', { xl: 'Measured depth (ft)', xrange: [lo, hi], padRight: anyRight, dropLines: true, cursor: ACT.hov ? ACT.hov.md : null, series });
   const cv = $('#cvGeoTvd'); if (!cv._lc || !cv.offsetParent) return;
   const g = cv.getContext('2d'); g.save(); g.setTransform(window.devicePixelRatio || 1, 0, 0, window.devicePixelRatio || 1, 0, 0);
@@ -186,6 +186,14 @@ function drawGeoTvd(lo, hi, anyRight) {
   }
   if (state.geoMap !== false) geoMapInset(g, cv._lc, sv, pl, along, lo, hi);
   g.restore();
+}
+/* Where the Target zone count starts, whatever the zoom: the plan's Landing point (or first target). On the actual survey it is the
+ * first station that reaches the plan's landing inclination less 2°, so an early or late landing is measured as drilled; until the
+ * actual gets there, the plan's landing MD. Null for a well with no landing (vertical): then the whole path counts. */
+function geoLandMd(path, actual) {
+  const L = M.markers && (M.markers.find(m => m.label === 'Landing') || M.markers.find(m => m.label === 'Target')); if (!L) return null;
+  if (!actual) return L.row.md;
+  const r = path.find(q => q.inc >= L.row.inc - 2); return r ? r.md : L.row.md;
 }
 /* Picker for the curve drawn along the path: the loaded curves by name, remembered per well as state.geoCurve. */
 function geoCurvePick() {
