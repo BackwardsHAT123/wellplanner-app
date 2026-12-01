@@ -194,6 +194,7 @@ function geoZoneKpi() {
   const zz = GEO.zone, z = zz && zz.z, ft = v => Math.round(v).toLocaleString();
   el.innerHTML = `<div class="k">${zz ? 'In ' + esc(zz.name) : 'In zone'}</div><div class="v">` + (z && z.total ? `${(100 * z.inside / z.total).toFixed(1)} <small>%</small>`   // short, so it fits on the KPI row
     : `– <small>${zz ? 'no lateral' : 'no target zone'}</small>`) + `</div>`;
+  el.classList.toggle('bad', !!(z && z.total) && 100 * z.inside / z.total < GEO_ZONE_MIN);   // red, like the other KPIs that break a limit
   el.title = z && z.total ? `From the landing point to TD: inside ${ft(z.inside)} ft, above ${ft(z.above)} ft, below ${ft(z.below)} ft` : 'Pick a Target zone on the TVD vs MD chart';
 }
 /* Where the Target zone count starts, whatever the zoom: the plan's Landing point (or first target). On the actual survey it is the
@@ -277,6 +278,7 @@ function geoMapInset(g, lc, sv, pl, along, lo, hi) {
   g.fillText('N', x0 + 10, y0 + 13); g.strokeStyle = css('--muted'); g.lineWidth = 1; g.beginPath(); g.moveTo(x0 + 10, y0 + 24); g.lineTo(x0 + 10, y0 + 16); g.stroke();
   g.restore();
 }
+const GEO_ZONE_MIN = 80;     // in-zone % below which the In zone KPI turns red
 const GEO_TOPS_OVER = 2500;   // ft of MD on screen at or below which formation tops are drawn over the log curves rather than behind them
 /* The Geosteering tab fills the window: whatever is left under the Well logs card is split evenly between the logs and the TVD chart. */
 const GEO = { logH: 300, tvdH: 300, trackH: (i, n) => { const u = Math.max(44, (GEO.logH - 30) / n); return Math.round(i === n - 1 ? u + 30 : u); } };
