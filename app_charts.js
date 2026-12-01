@@ -45,6 +45,19 @@ function lineChart(canvasId, o) {
     g.beginPath(); g.moveTo(m.l, y); g.lineTo(m.l + iw, y); g.stroke(); g.setLineDash([]);
     g.fillStyle = l.color; g.textAlign = 'left'; g.fillText(l.label, m.l + 6, y - 4);
   });
+  function drawTops() { (o.tops || []).forEach(t => {    // formation tops: dashed line on every track, name on the top one
+    if (t.x < xlo || t.x > xhi) return; const x = X(t.x);
+    g.strokeStyle = muted; g.lineWidth = 1; g.setLineDash([2, 3]); g.beginPath(); g.moveTo(x, m.t); g.lineTo(x, m.t + ih); g.stroke(); g.setLineDash([]);
+    if (o.topLabels) {                               // name written down the line on a translucent backing
+      g.save(); g.translate(x + 3, m.t + 4); g.rotate(Math.PI / 2);
+      g.textAlign = 'left'; g.font = '10px -apple-system,Segoe UI,system-ui,sans-serif';
+      const tw = g.measureText(t.name).width;
+      g.fillStyle = css('--panel'); g.globalAlpha = 0.75; g.fillRect(-2, -11, tw + 4, 12); g.globalAlpha = 1;
+      g.fillStyle = ink; g.fillText(t.name, 0, -2);
+      g.restore();
+    }
+  }); }
+  if (o.topsBehind) drawTops();
   o.series.forEach(s => {                      // fill under the curve, coloured by value
     if (!s.fill || s.pts.length < 2) return;
     const r = (s.axis || 'left') === 'right' ? R : L, yb = m.t + ih; g.save(); g.globalAlpha = s.fill.alpha == null ? 0.85 : s.fill.alpha;
@@ -59,18 +72,7 @@ function lineChart(canvasId, o) {
     s.pts.forEach((p, i) => i ? g.lineTo(X(p[0]), Yf(r, p[1])) : g.moveTo(X(p[0]), Yf(r, p[1]))); g.stroke(); g.setLineDash([]);
     if (s.tag && s.pts.length) { const p = s.pts[0], y = Yf(r, p[1]); g.fillStyle = s.color; g.textAlign = 'left'; g.font = '10px -apple-system,Segoe UI,system-ui,sans-serif'; g.fillText(s.tag, Math.max(X(p[0]), m.l) + 4, y - 3); }
   });
-  (o.tops || []).forEach(t => {                // formation tops: dashed line on every track, name on the top one
-    if (t.x < xlo || t.x > xhi) return; const x = X(t.x);
-    g.strokeStyle = muted; g.lineWidth = 1; g.setLineDash([2, 3]); g.beginPath(); g.moveTo(x, m.t); g.lineTo(x, m.t + ih); g.stroke(); g.setLineDash([]);
-    if (o.topLabels) {                               // name written down the line on a translucent backing
-      g.save(); g.translate(x + 3, m.t + 4); g.rotate(Math.PI / 2);
-      g.textAlign = 'left'; g.font = '10px -apple-system,Segoe UI,system-ui,sans-serif';
-      const tw = g.measureText(t.name).width;
-      g.fillStyle = css('--panel'); g.globalAlpha = 0.75; g.fillRect(-2, -11, tw + 4, 12); g.globalAlpha = 1;
-      g.fillStyle = ink; g.fillText(t.name, 0, -2);
-      g.restore();
-    }
-  });
+  if (!o.topsBehind) drawTops();                 // tops over the curves (close zoom), or behind them (o.topsBehind, drawn before the fills)
   (o.vlines || []).forEach(v => { if (v.x < xlo || v.x > xhi) return; g.strokeStyle = v.color; g.lineWidth = 1.5; g.setLineDash([6, 3]); g.beginPath(); g.moveTo(X(v.x), m.t); g.lineTo(X(v.x), m.t + ih); g.stroke(); g.setLineDash([]); });
   c._lc = { m, iw, ih, w, h, xlo, xhi, X, Y: y => Yf(L, y) };   // X / Y let callers draw on top in chart coordinates (Y uses the left axis)
   if (o.cursor != null && o.cursor >= xlo && o.cursor <= xhi) {

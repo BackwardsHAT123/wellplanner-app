@@ -72,7 +72,7 @@ function drawLogs() {
   const anyRight = tr.some(t => cs.filter(c => c.trk === t).length > 1);
   tr.forEach((t, i) => {
     const own = cs.filter(c => c.trk === t);
-    lineChart('cvLog' + i, { padRight: anyRight, tops: topMarks, topLabels: i === 0, xl: 'Measured depth (ft)', hideX: i < tr.length - 1, right: own.length > 1, xrange: [lo, hi], vlines: LOGZ.mode === 2 ? [{ x: LOGZ.start, color: css('--accent') }] : [], dropLines: true, axisLabels: true, cursorTop: i === 0, cursor: ACT.hov ? ACT.hov.md : null,
+    lineChart('cvLog' + i, { padRight: anyRight, tops: topMarks, topsBehind: hi - lo > GEO_TOPS_OVER, topLabels: i === 0, xl: 'Measured depth (ft)', hideX: i < tr.length - 1, right: own.length > 1, xrange: [lo, hi], vlines: LOGZ.mode === 2 ? [{ x: LOGZ.start, color: css('--accent') }] : [], dropLines: true, axisLabels: true, cursorTop: i === 0, cursor: ACT.hov ? ACT.hov.md : null,
       series: own.map((c, k) => ({ name: c.name + (c.unit ? ' (' + c.unit + ')' : ''), label: c.name, color: logColor(c, L.curves.indexOf(c)), axis: k === 1 ? 'right' : 'left', scale: c.scale || defaultScale(c), fill: c.fill && c.fill.on ? c.fill : null, pts: WP.logSeries(c, lo, hi, 1500) })) });
   });
   drawGeoTvd(lo, hi, anyRight);
@@ -176,6 +176,13 @@ function drawGeoTvd(lo, hi, anyRight) {
   // the path the curve rides on and the map marker follows: actual survey plus its projection to the bit, else the plan
   const along = sv ? sv.concat(pj ? pj.proj.rows.filter(r => r.md > sv[sv.length - 1].md) : []) : pl;
   geoCurveOnPath(g, cv._lc, along, lo, hi);
+  if (hi - lo <= GEO_TOPS_OVER && state.geoCurve) {      // zoomed in: tops back over the curve band (same dashes, colours and names as below)
+    const lc = cv._lc; g.save(); g.beginPath(); g.rect(lc.m.l, lc.m.t, lc.iw, lc.ih); g.clip();
+    series.filter(s => s.tag).forEach(s => { if (!s.pts.length) return; g.strokeStyle = s.color; g.lineWidth = 1; g.setLineDash(s.dash || []); g.beginPath();
+      s.pts.forEach((p, i) => i ? g.lineTo(lc.X(p[0]), lc.Y(p[1])) : g.moveTo(lc.X(p[0]), lc.Y(p[1]))); g.stroke(); g.setLineDash([]);
+      const y = lc.Y(s.pts[0][1]); g.fillStyle = s.color; g.textAlign = 'left'; g.font = '10px -apple-system,Segoe UI,system-ui,sans-serif'; g.fillText(s.tag, Math.max(lc.X(s.pts[0][0]), lc.m.l) + 4, y - 3); });
+    g.restore();
+  }
   if (state.geoMap !== false) geoMapInset(g, cv._lc, sv, pl, along, lo, hi);
   g.restore();
 }
@@ -252,6 +259,7 @@ function geoMapInset(g, lc, sv, pl, along, lo, hi) {
   g.fillText('N', x0 + 10, y0 + 13); g.strokeStyle = css('--muted'); g.lineWidth = 1; g.beginPath(); g.moveTo(x0 + 10, y0 + 24); g.lineTo(x0 + 10, y0 + 16); g.stroke();
   g.restore();
 }
+const GEO_TOPS_OVER = 2500;   // ft of MD on screen at or below which formation tops are drawn over the log curves rather than behind them
 /* The Geosteering tab fills the window: whatever is left under the Well logs card is split evenly between the logs and the TVD chart. */
 const GEO = { logH: 300, tvdH: 300, trackH: (i, n) => { const u = Math.max(44, (GEO.logH - 30) / n); return Math.round(i === n - 1 ? u + 30 : u); } };
 function layoutGeo(hasLogs, hasTvd) {
