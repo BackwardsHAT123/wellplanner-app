@@ -73,7 +73,8 @@ function drawLogs() {
   const tr = [...new Set(cs.map(c => c.trk))].sort((a, b) => a - b), key = tr.join(',');
   if (box.dataset.key === key) tr.forEach((t, i) => { box.children[i].style.height = GEO.trackH(i, tr.length) + 'px'; });
   if (box.dataset.key !== key) { box.innerHTML = tr.map((t, i) => `<canvas class="ltk" id="cvLog${i}" style="height:${GEO.trackH(i, tr.length)}px;cursor:crosshair"></canvas>`).join(''); box.dataset.key = key; }
-  const rg = cs.map(c => WP.logRange(c)), lo = LOGZ.lo != null ? LOGZ.lo : Math.min(...rg.map(r => r[0])), hi = LOGZ.hi != null ? LOGZ.hi : geoHi(Math.max(...rg.map(r => r[1])), lo), col = logColors();
+  const rg = cs.map(c => WP.logRange(c)), f0 = Math.min(...rg.map(r => r[0])); GEO.full = [f0, geoHi(Math.max(...rg.map(r => r[1])), f0)];   // unzoomed range (wheel zoom stops there)
+  const lo = LOGZ.lo != null ? LOGZ.lo : f0, hi = LOGZ.hi != null ? LOGZ.hi : geoHi(Math.max(...rg.map(r => r[1])), lo), col = logColors();
   logZoomUi();   // x axis spans the displayed log data
   const topMarks = LOGT.on && state.tops ? WP.formationMds(topsEff(), ACT.rows || M.survey, state.surface).filter(t => t.md !== null && t.md >= lo && t.md <= hi).map(t => ({ x: t.md, name: t.name })) : [];
   const anyRight = tr.some(t => cs.filter(c => c.trk === t).length > 1);
@@ -368,7 +369,10 @@ function drawGeo() {
   $('#logPlot').hidden = !hasLogs; $('#geoTvd').hidden = !hasTvd;
   layoutGeo(hasLogs, hasTvd);
   if (hasLogs) drawLogs();
-  else if (hasTvd) { const rows = ACT.rows || M.survey, lo0 = rows[0].md; drawGeoTvd(lo0, geoHi(rows[rows.length - 1].md, lo0), false); }
+  else if (hasTvd) {          // no logs: the TVD chart keeps its own zoom (wheel), same LOGZ
+    const rows = ACT.rows || M.survey, lo0 = rows[0].md; GEO.full = [lo0, geoHi(rows[rows.length - 1].md, lo0)];
+    const lo = LOGZ.lo != null ? LOGZ.lo : lo0; drawGeoTvd(lo, LOGZ.hi != null ? LOGZ.hi : geoHi(rows[rows.length - 1].md, lo), false);
+  }
 }
 new ResizeObserver(() => drawGeo()).observe($('#logCard'));
 function renderGeo() {
@@ -413,6 +417,30 @@ $('#logTracks').addEventListener('click', e => {
   const a = Math.min(LOGZ.start, md), b = Math.max(LOGZ.start, md);
   LOGZ.mode = 0; LOGZ.start = null; if (b - a >= 2) { LOGZ.lo = a; LOGZ.hi = b; } drawLogs();
 });
+/* Mouse wheel over the log tracks or the TVD chart zooms the shared MD axis about the cursor (wheel / trackpad up = in); a sideways
+ * trackpad swipe or Shift + wheel pans. Zooming out past the full range goes back to Show all. Narrowest view GEO_MINSPAN ft. */
+const GEO_MINSPAN = 50;
+let geoWheelRaf = 0;
+function geoWheel(e) {
+  const c = e.target.closest('canvas'), L = c && c._lc; if (!L) return;
+  const f = (e.clientX - c.getBoundingClientRect().left - L.m.l) / L.iw; if (f < 0 || f > 1) return;
+  e.preventDefault();
+  const full = GEO.full || [L.xlo, L.xhi], fs = full[1] - full[0], lo = LOGZ.lo != null ? LOGZ.lo : L.xlo, hi = LOGZ.hi != null ? LOGZ.hi : L.xhi, span = hi - lo;
+  const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1, dx = (e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX) * unit, dy = e.shiftKey ? 0 : e.deltaY * unit;
+  let a, b;
+  if (Math.abs(dx) > Math.abs(dy)) {             // pan, kept inside the full range
+    const d = dx / L.iw * span; a = lo + d; b = hi + d;
+    if (a < full[0]) { b += full[0] - a; a = full[0]; } if (b > full[1]) { a -= b - full[1]; b = full[1]; }
+  } else {
+    const k = Math.exp(dy * (e.ctrlKey ? 0.01 : 0.0015)), ns = Math.max(GEO_MINSPAN, span * k), at = lo + f * span;   // ctrlKey: trackpad pinch
+    if (ns >= fs) { LOGZ.lo = LOGZ.hi = null; } else { a = at - f * ns; b = a + ns; if (a < full[0]) { b += full[0] - a; a = full[0]; } if (b > full[1]) { a -= b - full[1]; b = full[1]; } }
+  }
+  if (a != null) { LOGZ.lo = a; LOGZ.hi = b; }
+  LOGZ.mode = 0; LOGZ.start = null;
+  if (!geoWheelRaf) geoWheelRaf = requestAnimationFrame(() => { geoWheelRaf = 0; drawGeo(); });
+}
+$('#logTracks').addEventListener('wheel', geoWheel, { passive: false });
+$('#cvGeoTvd').addEventListener('wheel', geoWheel, { passive: false });
 $('#logTopsOn').checked = LOGT.on;
 $('#logTopsOn').onchange = e => { LOGT.on = e.target.checked; try { localStorage.setItem('wellplanner.logTops', LOGT.on ? '1' : '0'); } catch (x) {} drawLogs(); };
 function logChanged() { touchLogs(state); autosave(); renderLogs(); drawGeo(); }
