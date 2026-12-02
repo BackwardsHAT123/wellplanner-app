@@ -571,22 +571,10 @@ function mergeActual(rows) {
   return `${added} added${replaced ? `, ${replaced} replaced` : ''}${inserted ? `, ${inserted} inserted above the last station` : ''}. Survey now has ${a.rows.length} station${a.rows.length === 1 ? '' : 's'} to MD ${fmt(L.md, 0)}.`;
 }
 const actAddMsg = t => { $('#actAddMsg').textContent = t; };
-function addStationFromFields() {
-  const md = parseFloat($('#actMd').value), inc = parseFloat($('#actInc').value), azi = parseFloat($('#actAzi').value);
-  if (!isFinite(md) || md < 0 || !isFinite(inc) || inc < 0 || inc > 180 || !isFinite(azi)) { actAddMsg('Enter MD, inclination (0 to 180) and azimuth.'); return; }
-  const t = mergeActual([{ md, inc, azi }]); actAddMsg(t);
-  ['actMd', 'actInc', 'actAzi'].forEach(id => { $('#' + id).value = ''; }); $('#actMd').focus();
-}
-$('#bActAdd').onclick = addStationFromFields;
-['actMd', 'actInc', 'actAzi'].forEach(id => $('#' + id).addEventListener('keydown', e => { if (e.key === 'Enter') addStationFromFields(); }));
 $('#bActAddPaste').onclick = () => {
   const r = WP.parseActualText($('#actAddPaste').value);
   if (!r.rows.length) { actAddMsg('No usable stations found. Each line needs MD, inclination and azimuth.'); return; }
   const t = mergeActual(r.rows); actAddMsg(t + (r.skipped ? ` ${r.skipped} line${r.skipped === 1 ? '' : 's'} skipped.` : '')); $('#actAddPaste').value = '';
-};
-$('#bActUndo').onclick = () => {
-  const a = state.actual; if (!a || !a.rows.length) { actAddMsg('There are no stations to remove.'); return; }
-  const g = a.rows.pop(); if (!a.rows.length) state.actual = null; recalc(); actAddMsg(`Removed the station at MD ${fmt(g.md, 0)}.`);
 };
 $('#bActFile').onclick = () => $('#actFile').click();
 $('#actFile').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { loadActualText(await f.text(), f.name); } catch (x) { actualMsg('Could not read that file: ' + x.message); } };

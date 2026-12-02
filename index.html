@@ -635,21 +635,13 @@ td.bad{color:var(--warn);font-weight:700}
         <button id="bActClear" class="ghost">Remove actual survey</button>
         <button id="bActCsv" class="small">Export actual vs plan CSV</button><button id="bActSum" class="small">Export summary</button>
       </div>
-      <div class="hint help" style="margin:0 0 4px">Importing or pasting a survey here replaces the whole actual survey, so use it to refresh after the crew has drilled a lot. For a few new points use Add stations below.</div>
+      <div class="hint help" style="margin:0 0 4px">Importing or pasting a survey here replaces the whole actual survey, so use it to refresh after the crew has drilled a lot. For a few new points paste them in the box below.</div>
       <div id="actPasteBox" hidden>
         <textarea id="actPaste" rows="6" placeholder="MD, Inc, Azi  (one station per line; a header line naming the columns is fine)"></textarea>
         <div class="toolbar" style="margin-top:6px"><button id="bActUse" class="small">Use pasted survey</button><button id="bActPasteCancel" class="small">Cancel</button></div>
       </div>
       <div id="actAdd" style="margin-top:10px">
-        <h3 style="margin-bottom:6px">Add stations</h3>
-        <div class="addrow">
-          <label class="f">MD (ft)<input type="number" step="any" id="actMd" min="0"></label>
-          <label class="f">Inc (°)<input type="number" step="any" id="actInc" min="0" max="180"></label>
-          <label class="f">Azi (°)<input type="number" step="any" id="actAzi"></label>
-          <button id="bActAdd" class="primary">Add station</button>
-          <button id="bActUndo">Remove last station</button>
-        </div>
-        <label class="f" style="margin-top:8px">Or paste new stations, one per line as MD, Inc, Azi<textarea id="actAddPaste" rows="3" placeholder="12080, 90.2, 181.4&#10;12170, 90.5, 181.9"></textarea></label>
+        <label class="f">Add new stations: paste them one per line as MD, Inc, Azi<textarea id="actAddPaste" rows="3" placeholder="12080, 90.2, 181.4&#10;12170, 90.5, 181.9"></textarea></label>
         <div class="toolbar" style="margin-top:6px"><button id="bActAddPaste" class="small">Add pasted stations</button></div>
         <div id="actAddMsg" class="hint" style="margin-top:4px"></div>
         <div class="hint help" style="margin-top:2px">A station at an MD that is already in the survey replaces it, so pasting a few rows that overlap is safe.</div>
@@ -923,20 +915,20 @@ td.bad{color:var(--warn);font-weight:700}
 
 <div id="wallPrint"></div>
 <!-- ?v=dev is replaced with a hash of the code by tools/publish_public.sh, so browsers never mix cached old and new files -->
-<script src="core.js?v=fe15b73205"></script>
+<script src="core.js?v=d4e81ef37d"></script>
 <script src="assets/wall_logo.js"></script>
-<script src="app_main.js?v=fe15b73205"></script>
-<script src="app_uncertainty.js?v=fe15b73205"></script>
-<script src="app_3d.js?v=fe15b73205"></script>
-<script src="app_charts.js?v=fe15b73205"></script>
-<script src="app_logs.js?v=fe15b73205"></script>
-<script src="app_seismic.js?v=fe15b73205"></script>
-<script src="app_wall.js?v=fe15b73205"></script>
-<script src="app_versions.js?v=fe15b73205"></script>
-<script src="app_td.js?v=fe15b73205"></script>
-<script src="app_project.js?v=fe15b73205"></script>
-<script src="app_layout.js?v=fe15b73205"></script>
-<script src="app_library.js?v=fe15b73205"></script>
-<script src="app_sync.js?v=fe15b73205"></script>
+<script src="app_main.js?v=d4e81ef37d"></script>
+<script src="app_uncertainty.js?v=d4e81ef37d"></script>
+<script src="app_3d.js?v=d4e81ef37d"></script>
+<script src="app_charts.js?v=d4e81ef37d"></script>
+<script src="app_logs.js?v=d4e81ef37d"></script>
+<script src="app_seismic.js?v=d4e81ef37d"></script>
+<script src="app_wall.js?v=d4e81ef37d"></script>
+<script src="app_versions.js?v=d4e81ef37d"></script>
+<script src="app_td.js?v=d4e81ef37d"></script>
+<script src="app_project.js?v=d4e81ef37d"></script>
+<script src="app_layout.js?v=d4e81ef37d"></script>
+<script src="app_library.js?v=d4e81ef37d"></script>
+<script src="app_sync.js?v=d4e81ef37d"></script>
 </body>
 </html>
