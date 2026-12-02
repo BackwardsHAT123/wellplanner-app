@@ -350,8 +350,10 @@ function geoMapInset(g, lc, sv, pl, along, lo, hi) {
 const GEO_ZONE_MIN = 80;     // in-zone % below which the In zone KPI turns red
 const GEO_TOPS_OVER = 2500;   // ft of MD on screen at or below which formation tops are drawn over the log curves rather than behind them
 const GEO_BELOW = 0.15;     // room under the bit on the TVD chart, as a share of the TVD span on screen
-/* The Geosteering tab fills the window: whatever is left under the Well logs card is split evenly between the logs and the TVD chart. */
-const GEO = { logH: 300, tvdH: 300, trackH: (i, n) => { const u = Math.max(44, (GEO.logH - 30) / n); return Math.round(i === n - 1 ? u + 30 : u); } };
+/* The Geosteering tab fills the window: the height left is shared between the logs and the TVD chart, GEO.split to the logs
+ * (dragged on the divider between them, kept in this browser and in display presets; default 40 / 60). */
+const GEO_SPLIT = 0.4, GEO_SPLIT_KEY = 'wellplanner.geoSplit';
+const GEO = { split: GEO_SPLIT, logH: 300, tvdH: 300, trackH: (i, n) => { const u = Math.max(44, (GEO.logH - 30) / n); return Math.round(i === n - 1 ? u + 30 : u); } };
 function layoutGeo(hasLogs, hasTvd) {
   const main = $('main'), pane = $('#pane-geo'); pane.style.height = '';
   const top = pane.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop;
@@ -359,8 +361,10 @@ function layoutGeo(hasLogs, hasTvd) {
   pane.style.height = avail + 'px';
   const n = (hasLogs ? 1 : 0) + (hasTvd ? 1 : 0); $('#geoEmpty').hidden = n > 0; if (!n) return;
   const hb = pane.querySelector('.pagehelp'), helpH = hb && hb.offsetParent ? hb.getBoundingClientRect().height + 8 : 0;   // page notes shown by ?
-  const sec = Math.max(150, (avail - helpH - 5 * n) / n), inner = sec - 40;      // the log controls are in the Well logs panel, not the pane    // 40px for each section's title and padding
-  GEO.logH = inner; GEO.tvdH = inner;
+  $('#geoSplit').hidden = n < 2;
+  const room = avail - helpH - 5 * n - (n > 1 ? 16 : 0);                   // 16: the divider and the gaps either side
+  const ls = n > 1 ? Math.max(180, Math.min(room - 180, room * GEO.split)) : room;   // neither below 180px   // section heights, each with 40px of title and padding
+  GEO.logH = ls - 40; GEO.tvdH = (n > 1 ? room - ls : room) - 40;
   // an enlarged log or TVD chart (app_layout.js) takes the height of its box instead
   const mx = typeof PMAX !== 'undefined' && PMAX.el;          // PMAX loads after this file
   if (mx && mx.id === 'logPlot') GEO.logH = Math.max(150, mx.clientHeight - 50);
@@ -465,12 +469,17 @@ $('#logCard').addEventListener('click', e => {
   if (b.id === 'bLogGo') {
     const p = LOG.pending, picks = $$('#logPick [data-lp]').filter(c => c.checked).map(c => +c.dataset.lp);
     if (!picks.length) { logMsg('Tick at least one curve to import.'); return; }
-    const L = logsOf(state) || setLogs(state, { curves: [] }), nm = x => String(x).trim().toLowerCase(); let added = 0, repl = 0;
+    const L = logsOf(state) || setLogs(state, { curves: [] }), nm = x => String(x).trim().toLowerCase(), pre = geoPreDefault(); let added = 0, repl = 0;
     picks.forEach(i => {
       const m = p.r.curves[i], c = WP.packLogCurve({ name: m.mnem, unit: m.unit, desc: m.desc, src: p.src, trk: 0 }, m.depth || p.r.depth, p.r.cols[i]);
       const k = L.curves.findIndex(x => nm(x.name) === nm(c.name));
-      if (k >= 0) { c.trk = L.curves[k].trk; c.fill = L.curves[k].fill; L.curves[k] = c; repl++; }
-      else { const g = logGroup(c.name), t = g >= 0 ? LOG_DEF[g][1] : 0; c.trk = t && !L.curves.some(x => x.trk === t) ? t : 0; if (g === 0) c.fill = defaultFill(c, 0); L.curves.push(c); added++; }
+      if (k >= 0) { const o = L.curves[k]; c.trk = o.trk; c.fill = o.fill; if (o.scale) c.scale = o.scale; if (o.color) c.color = o.color; L.curves[k] = c; repl++; }   // newer data, same look
+      else {
+        const m = pre && geoPreMatch(pre, c.name);       // the "Apply to new logs" preset, if it knows this curve
+        if (m) geoPreSet(c, m);
+        else { const g = logGroup(c.name), t = g >= 0 ? LOG_DEF[g][1] : 0; c.trk = t && !L.curves.some(x => x.trk === t) ? t : 0; if (g === 0) c.fill = defaultFill(c, 0); }
+        L.curves.push(c); added++;
+      }
     });
     LOG.pending = null; logChanged();
     logMsg(`Imported ${picks.length} curve${picks.length === 1 ? '' : 's'}${repl ? ` (${repl} replaced)` : ''}. Use the Track menus to choose what is shown and where.`);
@@ -617,3 +626,89 @@ $('#bActSum').onclick = () => {
   const zn = $('#geoZoneStat').textContent; if (state.geoZone && zn) L.push('', `Target zone ${state.geoZone}: ${zn}`);
   download(safeName() + (apiTag() ? '_' + apiTag() : '') + '_actual_summary.txt', L.join('\n') + '\n', 'text/plain');
 };
+
+/* ---- Divider between the logs and the TVD chart: drag to share the height, double-click for 40 / 60 ---- */
+try { const v = parseFloat(localStorage.getItem(GEO_SPLIT_KEY)); if (v > 0 && v < 1) GEO.split = v; } catch (e) {}
+function setGeoSplit(v, keep) {
+  GEO.split = Math.min(0.85, Math.max(0.15, v));
+  if (keep) try { localStorage.setItem(GEO_SPLIT_KEY, String(Math.round(GEO.split * 1000) / 1000)); } catch (e) {}
+}
+{
+  const bar = $('#geoSplit'); let drag = null, raf = 0;
+  bar.addEventListener('pointerdown', e => {
+    const a = $('#logPlot').getBoundingClientRect(), b = $('#geoTvd').getBoundingClientRect();
+    drag = { top: a.top, h: b.bottom - a.top }; bar.setPointerCapture(e.pointerId); bar.classList.add('drag'); e.preventDefault();
+  });
+  bar.addEventListener('pointermove', e => {
+    if (!drag) return;
+    setGeoSplit((e.clientY - drag.top) / drag.h, false);
+    if (!raf) raf = requestAnimationFrame(() => { raf = 0; drawGeo(); });
+  });
+  const end = () => { if (!drag) return; drag = null; bar.classList.remove('drag'); setGeoSplit(GEO.split, true); drawGeo(); };
+  bar.addEventListener('pointerup', end); bar.addEventListener('pointercancel', end);
+  bar.addEventListener('dblclick', () => { setGeoSplit(GEO_SPLIT, true); drawGeo(); });
+}
+
+/* ---- Display presets: how the Geosteering page looks (per-curve track, Scale…, Fill…, curve on path, tops and map switches,
+ * height split), kept in this browser under wellplanner.geoPresets and carried by work/home packages. Never any log values,
+ * depths, surveys or tops: only curve names and display settings. ---- */
+const GEO_PRE_KEY = 'wellplanner.geoPresets';
+const geoPreLoad = () => { try { const o = JSON.parse(localStorage.getItem(GEO_PRE_KEY)); if (o && Array.isArray(o.list)) return o; } catch (e) {} return { list: [], def: null }; };
+const geoPreStore = o => { try { localStorage.setItem(GEO_PRE_KEY, JSON.stringify(o)); } catch (e) {} };
+const geoClone = v => v == null ? null : JSON.parse(JSON.stringify(v));
+/* The current page's look as a preset (no data). */
+function geoPreTake(name) {
+  const L = logsOf(state), cs = L ? L.curves : [];
+  return { name, split: Math.round(GEO.split * 1000) / 1000, logTops: LOGT.on, geoMap: state.geoMap !== false, geoCurve: state.geoCurve || null,
+    curves: cs.map(c => ({ name: c.name, trk: c.trk | 0, scale: geoClone(c.scale), color: c.color || null, fill: geoClone(c.fill) })) };
+}
+/* The preset entry for a curve: same name (any case), else the same kind (gamma, total gas, ROP, MSE). */
+function geoPreMatch(p, name) {
+  const nm = x => String(x).trim().toLowerCase(), g = logGroup(name);
+  return p.curves.find(x => nm(x.name) === nm(name)) || (g >= 0 ? p.curves.find(x => logGroup(x.name) === g) : null) || null;
+}
+/* Copies a preset entry's display settings onto a curve. */
+function geoPreSet(c, m) {
+  c.trk = m.trk | 0;
+  if (m.scale) c.scale = geoClone(m.scale); else delete c.scale;
+  if (m.color) c.color = m.color; else delete c.color;
+  if (m.fill) c.fill = geoClone(m.fill); else delete c.fill;
+}
+/* Applies a preset to the open well: every curve (unknown ones hidden), the curve on path, switches and the height split. */
+function geoPreApply(p) {
+  const L = logsOf(state), cs = L ? L.curves : [];
+  cs.forEach(c => { const m = geoPreMatch(p, c.name); if (m) geoPreSet(c, m); else c.trk = 0; });
+  if (p.geoCurve) { const g = logGroup(p.geoCurve), nm = x => String(x).trim().toLowerCase();
+    const c = cs.find(x => nm(x.name) === nm(p.geoCurve)) || (g >= 0 ? cs.find(x => logGroup(x.name) === g) : null);
+    state.geoCurve = c ? c.name : null; } else state.geoCurve = null;
+  state.geoMap = p.geoMap !== false;
+  if (p.logTops != null) { LOGT.on = !!p.logTops; $('#logTopsOn').checked = LOGT.on; try { localStorage.setItem('wellplanner.logTops', LOGT.on ? '1' : '0'); } catch (e) {} }
+  if (p.split) setGeoSplit(p.split, true);
+  if (L) logChanged(); else { autosave(); renderLogs(); drawGeo(); }
+}
+function renderGeoPre(msg) {
+  const o = geoPreLoad(), sel = $('#geoPreSel'), cur = sel.value;
+  sel.innerHTML = o.list.length ? o.list.map(p => `<option>${esc(p.name)}</option>`).join('') : '<option value="">no presets yet</option>';
+  if (o.list.some(p => p.name === cur)) sel.value = cur; else if (o.def && o.list.some(p => p.name === o.def)) sel.value = o.def;
+  sel.disabled = $('#bGeoPreApply').disabled = $('#bGeoPreDel').disabled = $('#geoPreDef').disabled = !o.list.length;
+  $('#geoPreDef').checked = !!o.def && o.def === sel.value;
+  if (msg !== undefined) $('#geoPreMsg').textContent = msg;
+}
+$('#geoPreSel').onchange = () => renderGeoPre('');
+$('#bGeoPreSave').onclick = () => {
+  const name = $('#geoPreName').value.trim() || $('#geoPreSel').value;
+  if (!name) { renderGeoPre('Type a name for the preset first.'); return; }
+  const o = geoPreLoad(), i = o.list.findIndex(p => p.name === name), p = geoPreTake(name);
+  if (!p.curves.length) { renderGeoPre('Import logs and set them up first: a preset saves each curve\'s track, scale and fill.'); return; }
+  if (i >= 0) o.list[i] = p; else o.list.push(p);
+  geoPreStore(o); $('#geoPreName').value = ''; renderGeoPre(); $('#geoPreSel').value = name; renderGeoPre(`${i >= 0 ? 'Updated' : 'Saved'} preset "${name}" (${p.curves.length} curve${p.curves.length === 1 ? '' : 's'}, logs ${Math.round(p.split * 100)}% of the height).`);
+};
+$('#bGeoPreApply').onclick = () => { const o = geoPreLoad(), p = o.list.find(x => x.name === $('#geoPreSel').value); if (!p) return; geoPreApply(p); renderGeoPre(`Applied "${p.name}".`); };
+$('#bGeoPreDel').onclick = () => {
+  const o = geoPreLoad(), name = $('#geoPreSel').value, i = o.list.findIndex(p => p.name === name); if (i < 0) return;
+  o.list.splice(i, 1); if (o.def === name) o.def = null; geoPreStore(o); renderGeoPre(`Deleted "${name}". Saving the current set-up under that name brings it back.`);
+};
+$('#geoPreDef').onchange = e => { const o = geoPreLoad(); o.def = e.target.checked ? $('#geoPreSel').value : null; geoPreStore(o); renderGeoPre(e.target.checked ? `New logs will be set up with "${o.def}".` : 'New logs get the built-in defaults.'); };
+/* The preset ticked "Apply to new logs", or null. */
+const geoPreDefault = () => { const o = geoPreLoad(); return o.def ? o.list.find(p => p.name === o.def) || null : null; };
+renderGeoPre();
