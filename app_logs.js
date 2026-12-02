@@ -165,9 +165,10 @@ function drawGeoTvd(lo, hi, anyRight) {
   const clip = rows => { const k = rows.filter(r => r.md >= lo && r.md <= hi), i0 = rows.findIndex(r => r.md >= lo), i1 = rows.length - 1 - [...rows].reverse().findIndex(r => r.md <= hi);
     return (i0 > 0 ? [rows[i0 - 1]] : []).concat(k, i1 >= 0 && i1 < rows.length - 1 ? [rows[i1 + 1]] : []).map(r => [r.md, r.tvd]); };
   const series = [];
-  if (sv) series.push({ name: 'Actual TVD', color: css('--ink'), scale: { rev: true, fit: true }, pts: clip(sv) });
-  const pj = sv && aheadOf(); if (pj) series.push({ name: 'Projected TVD', color: css('--ink'), dash: [5, 3], scale: null, pts: [[sv[sv.length - 1].md, sv[sv.length - 1].tvd]].concat(pj.proj.rows.map(r => [r.md, r.tvd])) });
+  // plan first so the thicker actual path is drawn over it
   if (pl) series.push({ name: 'Plan TVD', color: css('--accent'), scale: sv ? null : { rev: true, fit: true }, pts: clip(pl) });
+  if (sv) series.push({ name: 'Actual TVD', color: css('--ink'), width: 3.5, scale: { rev: true, fit: true }, pts: clip(sv) });
+  const pj = sv && aheadOf(); if (pj) series.push({ name: 'Projected TVD', color: css('--ink'), dash: [6, 4], width: 2, scale: null, pts: [[sv[sv.length - 1].md, sv[sv.length - 1].tvd]].concat(pj.proj.rows.map(r => [r.md, r.tvd])) });
   const tops = topsEff().filter(t => isFinite(t.tvd)).sort((x, y) => x.tvd - y.tvd), path = sv || pl;
   const zs = $('#geoZone'), want = state.geoZone && tops.some(t => t.name === state.geoZone) ? state.geoZone : '';
   if (zs.dataset.sig !== tops.map(t => t.name).join('|')) { zs.dataset.sig = tops.map(t => t.name).join('|'); zs.innerHTML = '<option value="">none</option>' + tops.map(t => `<option>${t.name.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</option>`).join(''); }
