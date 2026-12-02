@@ -1327,15 +1327,23 @@
     const p = ys[i - 1], q = ys[i]; return p[0] + (tvd - p[1]) / (q[1] - p[1]) * (q[0] - p[0]);
   }
 
-  /* Target lines as the wellsite geologist sends them, one per line, e.g.
+  /* Target lines as the wellsite geologist sends them, one per line (or wrapped onto two, the second starting "TVD"), e.g.
    * "Lateral Target 8223. TVD @ VS=0' is 7,661 with a dip rate of 89.58°, window +5'/-5'".
    * The dip is an inclination-style dip: 90° = flat, below 90° the beds go down (TVD grows with VS), above 90° they come up.
    * The number after "Target" is the MD the line was issued at and applies from (null when under 500, i.e. a target number).
    * Returns { lines: [{ name, md, vs0, tvd0, dip, up, dn }], errs: [{ line, msg }] }; up and dn are the window above and below (ft). */
   function parseTgtLines(text) {
     const num = s => parseFloat(String(s).replace(/,/g, '')), out = { lines: [], errs: [] };
-    String(text || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean).forEach(line => {
-      const tv = line.match(/TVD\s*(?:@|at)?\s*VS\s*(?:=|of)?\s*(-?[\d,]*\.?\d+)\s*(?:'|ft)?\s*(?:is|=|:|of)?\s*([\d,]*\.?\d+)/i);
+    const TV = /TVD\s*(?:@|at)?\s*VS\s*(?:=|of)?\s*(-?[\d,]*\.?\d+)\s*(?:'|ft)?\s*(?:is|=|:|of)?\s*([\d,]*\.?\d+)/i;
+    // emails wrap one target onto two lines ("Lateral Target 8223." then "TVD @ VS=0' is ..."): a line with no TVD @ VS
+    // joins the next line when that one starts with it
+    const rows = String(text || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean), joined = [];
+    for (let i = 0; i < rows.length; i++) {
+      if (!TV.test(rows[i]) && i + 1 < rows.length && /^\W*TVD\b/i.test(rows[i + 1]) && TV.test(rows[i + 1])) { joined.push(rows[i] + ' ' + rows[i + 1].replace(/^\W*/, '')); i++; }
+      else joined.push(rows[i]);
+    }
+    joined.forEach(line => {
+      const tv = line.match(TV);
       const dp = line.match(/dip(?:\s*rate)?\s*(?:of|=|:|is)?\s*([\d.]+)/i);
       if (!tv) { out.errs.push({ line, msg: "no \"TVD @ VS=… is …\" found" }); return; }
       if (!dp) { out.errs.push({ line, msg: 'no dip found' }); return; }
@@ -1345,7 +1353,7 @@
       const w = line.match(/window\s*\+?\s*([\d.]+)\s*(?:'|ft)?\s*\/\s*-?\s*([\d.]+)/i), pm = line.match(/window\s*(?:\+\/-|±)\s*([\d.]+)/i);
       if (w) { up = num(w[1]); dn = num(w[2]); } else if (pm) up = dn = num(pm[1]);
       const nm = line.match(/^(.*?)(?:[.,;:]\s+|\s+(?=TVD))/i);
-      const name = (nm && nm[1].trim()) || 'Target', mm = name.match(/target\s*#?\s*([\d,]+(?:\.\d+)?)/i), md = mm ? num(mm[1]) : NaN;
+      const name = (nm && nm[1].trim().replace(/\s+/g, ' ')) || 'Target', mm = name.match(/target\s*#?\s*([\d,]+(?:\.\d+)?)/i), md = mm ? num(mm[1]) : NaN;
       out.lines.push({ name, md: md >= 500 ? md : null, vs0: num(tv[1]), tvd0: num(tv[2]), dip, up, dn });   // "Lateral Target 8223": issued at 8,223 ft MD (small numbers are target numbers)
     });
     return out;
