@@ -436,6 +436,7 @@ $('#bNew').onclick = async () => {
   markAllSaved(); snoozeSig = null;
 };
 
+const SHOWN = new WeakSet();     // wells init has shown (for the Plan vs actual default)
 function init() {
   histOf(state); LOGZ.mode = 0; LOGZ.start = null; LOGZ.lo = LOGZ.hi = null;
   writeInputs();
@@ -446,6 +447,11 @@ function init() {
   $('#minSep').value = state.minSep;
   M = { survey: null };
   recalc(); renderVers();
+  // a well with any actual survey opens on Plan vs actual instead of Plots: the first time each well is shown (not on undo, which
+  // re-runs init on the same well), and only when on Plots, so another tab you chose stays. After this tick, so the tab handlers
+  // in later scripts (KPI sets, rail buttons) are in place on first load.
+  const first = !SHOWN.has(state); SHOWN.add(state);
+  if (first && state.actual && state.actual.rows && state.actual.rows.length) setTimeout(() => { const on = $('.tab.on'); if (on && on.dataset.tab === 'plots') $('.tab[data-tab="actual"]').click(); });
 }
 init();
 markAllSaved();
