@@ -439,6 +439,7 @@ $('#bNew').onclick = async () => {
 const SHOWN = new WeakSet();     // wells init has shown (for the Plan vs actual default)
 function init() {
   histOf(state); LOGZ.mode = 0; LOGZ.start = null; LOGZ.lo = LOGZ.hi = null;
+  LOGZ.lat = typeof seisOf === 'function' && !!seisOf(state);   // seismic section loaded: Geosteering opens on Entire lateral
   writeInputs();
   $('#surfCoord').innerHTML = cwHtml('surface'); $('#padRef').innerHTML = cwHtml('pad');
   applyAllSlots();

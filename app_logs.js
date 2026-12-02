@@ -6,7 +6,7 @@
 const LOG = { pending: null };
 const LOGT = { on: true };
 try { LOGT.on = localStorage.getItem('wellplanner.logTops') !== '0'; } catch (e) {}
-const LOGZ = { mode: 0, start: null, lo: null, hi: null };   // zoom: mode 0 off, 1 waiting for the start click, 2 waiting for the end click
+const LOGZ = { mode: 0, start: null, lo: null, hi: null, lat: false };   // lat: switch to Entire lateral at the next draw   // zoom: mode 0 off, 1 waiting for the start click, 2 waiting for the end click
 const LOG_DEF = [[/^(gr|gamma|gamma_?ray|gam|gr_?[a-z0-9]*)$/i, 1], [/^(tg|total_?gas|tgas|gas_?total)$/i, 2], [/^rop[a-z0-9_]*$/i, 3], [/\bmse\b|^mse/i, 4]];
 const GR_STOPS = () => [{ v: 55, c: '#ffe94d' }, { v: 65, c: '#ffe94d' }, { v: 90, c: '#a8e6a1' }, { v: 105, c: '#8e44ad' }];
 function defaultFill(c, g) {                  // gamma ray gets the lithology ramp; other curves a plain two-colour ramp across their own range
@@ -383,6 +383,7 @@ function layoutGeo(hasLogs, hasTvd) {
 }
 function drawGeo() {
   if (!paneOn('geo')) return;
+  if (LOGZ.lat) { LOGZ.lat = false; if (LOGZ.lo == null && LOGZ.hi == null && M.survey) LOGZ.lo = geoLateralLo(); }   // well with a seismic section: opens on Entire lateral
   const L = logsOf(state), hasLogs = !!(L && L.curves.some(c => c.trk > 0)), hasTvd = !!(ACT.rows || M.survey);
   $('#logPlot').hidden = !hasLogs; $('#geoTvd').hidden = !hasTvd;
   layoutGeo(hasLogs, hasTvd);
@@ -421,11 +422,14 @@ zmenu.onclick = e => {
     const from = b.dataset.zm === 'd5k' ? 5000 : casingMd(); if (from == null) return;
     LOGZ.mode = 0; LOGZ.start = null; LOGZ.lo = from; LOGZ.hi = null; drawLogs(); return;
   }
-  // entire lateral: 400 ft above the Landing point (or the first target) down to the last measured depth
+  LOGZ.mode = 0; LOGZ.start = null; LOGZ.lo = geoLateralLo(); LOGZ.hi = null; drawLogs();
+};
+/* Left end of the Entire lateral zoom: 400 ft above the Landing point (or the first target), else the plan's TD. */
+function geoLateralLo() {
   const L = M.markers && (M.markers.find(m => m.label === 'Landing') || M.markers.find(m => m.label === 'Target'));
   const from = L ? L.row.md : (M.survey && M.survey.length ? M.survey[M.survey.length - 1].md : 0);
-  LOGZ.mode = 0; LOGZ.start = null; LOGZ.lo = Math.max(0, from - 400); LOGZ.hi = null; drawLogs();
-};
+  return Math.max(0, from - 400);
+}
 $('#bLogZoomReset').onclick = () => { LOGZ.lo = LOGZ.hi = null; LOGZ.mode = 0; drawLogs(); };
 $('#logTracks').addEventListener('click', e => {
   const c = e.target.closest('canvas'); if (!LOGZ.mode || !c || !c._lc) return;

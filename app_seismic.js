@@ -116,7 +116,7 @@ $('#seisFile').onchange = e => {
       const old = seisOf(state);
       setSeis(state, { img: cv.toDataURL('image/jpeg', 0.85), w, h, name: f.name, on: true, alpha: old && old.alpha != null ? old.alpha : 0.7,
         picks: [{ k: 'top', name: '' }, { k: 'top', name: '' }, { k: 'td' }] });
-      SEISCACHE.key = ''; renderSeis(); drawGeo(); openSeisPicker();
+      SEISCACHE.key = ''; LOGZ.lo = LOGZ.hi = null; LOGZ.lat = true; renderSeis(); drawGeo(); openSeisPicker();   // a new section: zoom to Entire lateral
     };
     im.onerror = () => { $('#seisMsg').textContent = 'That file could not be read as a picture. Use a PNG or JPG screen capture.'; };
     im.src = rd.result;
