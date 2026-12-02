@@ -196,13 +196,15 @@ function drawGeoTvd(lo, hi, anyRight) {
   const cv = $('#cvGeoTvd'); if (!cv._lc || !cv.offsetParent) return;
   const g = cv.getContext('2d'); g.save(); g.setTransform(window.devicePixelRatio || 1, 0, 0, window.devicePixelRatio || 1, 0, 0);
   geoCurveOnPath(g, cv._lc, along, lo, hi);
-  if (hi - lo <= GEO_TOPS_OVER && state.geoCurve) {      // zoomed in: tops back over the curve band (same dashes, colours and names as below)
-    const lc = cv._lc; g.save(); g.beginPath(); g.rect(lc.m.l, lc.m.t, lc.iw, lc.ih); g.clip();
-    series.filter(s => s.tag).forEach(s => { if (!s.pts.length) return; g.strokeStyle = s.color; g.lineWidth = s.width || 1; g.setLineDash(s.dash || []); g.beginPath();
+  // series drawn again over the curve band (same dashes, colours and names as below)
+  const over = list => { const lc = cv._lc; g.save(); g.beginPath(); g.rect(lc.m.l, lc.m.t, lc.iw, lc.ih); g.clip();
+    list.forEach(s => { if (!s.pts.length) return; g.strokeStyle = s.color; g.lineWidth = s.width || 1; g.setLineDash(s.dash || []); g.beginPath();
       s.pts.forEach((p, i) => i ? g.lineTo(lc.X(p[0]), lc.Y(p[1])) : g.moveTo(lc.X(p[0]), lc.Y(p[1]))); g.stroke(); g.setLineDash([]);
+      if (!s.tag) return;
       const y = lc.Y(s.pts[0][1]); g.fillStyle = s.color; g.textAlign = 'left'; g.font = '10px -apple-system,Segoe UI,system-ui,sans-serif'; g.fillText(s.tag, Math.max(lc.X(s.pts[0][0]), lc.m.l) + 4, y - 3); });
-    g.restore();
-  }
+    g.restore(); };
+  if (hi - lo <= GEO_TOPS_OVER && state.geoCurve) over(series.filter(s => s.tag && !s.tgt));   // zoomed in: tops back over the curve
+  if (state.geoCurve) over(series.filter(s => s.tgt));                                          // target lines always on top of the log
   if (state.geoMap !== false) geoMapInset(g, cv._lc, sv, pl, along, lo, hi);
   g.restore();
 }
@@ -232,12 +234,12 @@ function geoTgtSeries(series, along, pl, lo, hi) {
     const live = k === ts.length - 1, nx = ts[k + 1], a = Math.max(lo, t.md != null ? t.md : -Infinity), b = Math.min(hi, !live && nx.md != null ? nx.md : Infinity);
     if (!(b > a)) return;
     const v0 = t.md != null ? vsAt(t.md) : 0, mds = span(a, b), vs = mds.map(md => vsAt(md) - v0), line = d => mds.map((md, i) => [md, WP.tgtTvd(t, vs[i]) + d]);
-    if (!live) { series.push({ name: t.name, tag: t.name, color: TGT_COL, dash: [3, 4], width: 1, noScale: true, noLegend: true, pts: line(0) }); return; }
+    if (!live) { series.push({ name: t.name, tag: t.name, tgt: true, color: TGT_COL, dash: [3, 4], width: 1, noScale: true, noLegend: true, pts: line(0) }); return; }
     if (t.up != null && t.dn != null) {
       band = { top: line(-t.up), bot: line(t.dn) };
-      series.push({ name: '', color: TGT_COL, dash: [5, 3], width: 1, noLegend: true, pts: band.top }, { name: '', color: TGT_COL, dash: [5, 3], width: 1, noLegend: true, pts: band.bot });   // the live window widens the TVD range so it is never cut off
+      series.push({ name: '', tgt: true, color: TGT_COL, dash: [5, 3], width: 1, noLegend: true, pts: band.top }, { name: '', tgt: true, color: TGT_COL, dash: [5, 3], width: 1, noLegend: true, pts: band.bot });   // the live window widens the TVD range so it is never cut off
     }
-    series.push({ name: t.name, tag: t.name, color: TGT_COL, width: 2.5, pts: line(0) });
+    series.push({ name: t.name, tag: t.name, tgt: true, color: TGT_COL, width: 2.5, pts: line(0) });
   });
   return band;
 }
