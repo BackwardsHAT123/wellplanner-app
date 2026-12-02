@@ -45,6 +45,7 @@ function renderLogs() {
   { const L = logsOf(state), n = L ? L.curves.length : 0; $('#logCount').textContent = n ? n + ' curve' + (n === 1 ? '' : 's') : 'no logs'; }
   renderLogPick();
   $('#geoMap').checked = state.geoMap !== false;   // TVD chart map switch, kept in this panel
+  { const v = geoCurveAlpha(); $('#geoCurveAlpha').value = v; $('#geoCurveAlphaV').textContent = Math.round(v * 100) + '%'; $('#geoCurveAlpha').disabled = !state.geoCurve; }
   renderTgt();
   if (typeof renderSeis === 'function') renderSeis();
   const L = logsOf(state), cs = L ? L.curves : [];
@@ -285,6 +286,9 @@ function geoCurvePick() {
  * curve's axis sits on the path, the top of its axis 22% of the chart height away. Range and log scale come from the curve's scale
  * (or its default), otherwise from the 5th to 95th percentile of the samples on screen. The fill uses the curve's colour fill when on.
  * Where the band overlaps itself (landing curve, porpoising) the deeper MD is drawn last, so it sits on top. */
+/* Curve on path opacity (0.1-1, per well in state.geoCurveAlpha; 1 = solid, as before). */
+const GEOLAYER = { cv: null };
+const geoCurveAlpha = () => { const v = +state.geoCurveAlpha; return v >= 0.1 && v <= 1 ? v : 1; };
 function geoCurveOnPath(g, lc, path, lo, hi) {
   const L = logsOf(state), c = L && state.geoCurve ? L.curves.find(x => x.name === state.geoCurve) : null;
   if (!c || !path || path.length < 2) return;
@@ -308,6 +312,12 @@ function geoCurveOnPath(g, lc, path, lo, hi) {
   const rgb = s => { s = String(s).trim(); if (s[0] === '#') { if (s.length === 4) s = '#' + [...s.slice(1)].map(ch => ch + ch).join(''); return [1, 3, 5].map(k => parseInt(s.slice(k, k + 2), 16)); } return (s.match(/[\d.]+/g) || [128, 128, 128]).slice(0, 3).map(Number); };
   const bg = rgb(css('--panel')), al = fill ? (fill.alpha == null ? 0.85 : fill.alpha) * 0.7 : 0.18;
   const mix = s => { const q = rgb(s); return `rgb(${q.map((v, k) => Math.round(v * al + bg[k] * (1 - al))).join(',')})`; }, flat = mix(col);
+  // see-through (Curve on path opacity below 100%): drawn solid on a layer of its own, then laid on the chart at that opacity, so
+  // overlapping pieces still cover each other but the seismic section behind shows through
+  const op = geoCurveAlpha(), out = g;
+  if (op < 0.999) { const cv = g.canvas, k = GEOLAYER.cv || (GEOLAYER.cv = document.createElement('canvas'));
+    if (k.width !== cv.width || k.height !== cv.height) { k.width = cv.width; k.height = cv.height; }
+    g = k.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, k.width, k.height); g.setTransform(out.getTransform()); }
   g.save(); g.beginPath(); g.rect(lc.m.l, lc.m.t, lc.iw, lc.ih); g.clip(); g.lineJoin = 'round';
   for (let i = 0; i < xy.length - 1; i++) {        // in MD order: band piece, then its stretch of curve, so deeper pieces land on top
     const p = xy[i], q = xy[i + 1], fc = fill ? mix(colorAt(fill.stops, p[4])) : flat;
@@ -316,6 +326,7 @@ function geoCurveOnPath(g, lc, path, lo, hi) {
     g.strokeStyle = col; g.lineWidth = 1.2; g.beginPath(); g.moveTo(p[2], p[3]); g.lineTo(q[2], q[3]); g.stroke();
   }
   g.restore();
+  if (g !== out) { out.save(); out.setTransform(1, 0, 0, 1, 0, 0); out.globalAlpha = op; out.drawImage(g.canvas, 0, 0); out.restore(); g = out; }
   const tv = v => fmt(v, v < 10 ? 1 : 0), tx = `${c.name} on path · ${tv(lg ? Math.pow(10, vlo) : vlo)} to ${tv(lg ? Math.pow(10, vhi) : vhi)}${lg ? ' (log)' : ''}`;
   g.font = '600 11px -apple-system,Segoe UI,system-ui,sans-serif'; g.textAlign = 'left'; const tw = g.measureText(tx).width + 10;
   g.fillStyle = css('--panel'); g.globalAlpha = 0.85; g.fillRect(lc.m.l + 4, lc.m.t + 4, tw, 16); g.globalAlpha = 1; g.fillStyle = col; g.fillText(tx, lc.m.l + 9, lc.m.t + 16);
@@ -599,7 +610,7 @@ $('#actKind').onchange = e => { if (!state.actual) return; if (e.target.value ==
 $('#actTrue').onchange = e => { if (state.actual) { state.actual.trueNorth = e.target.checked; recalc(); } };
 
 $('#geoZone').onchange = e => { state.geoZone = e.target.value || null; autosave(); drawGeo(); };
-$('#geoCurve').onchange = e => { state.geoCurve = e.target.value || null; autosave(); drawGeo(); };
+$('#geoCurve').onchange = e => { state.geoCurve = e.target.value || null; $('#geoCurveAlpha').disabled = !state.geoCurve; autosave(); drawGeo(); };
 $('#bGeoTgtAdd').onclick = () => {
   const r = WP.parseTgtLines($('#geoTgtText').value);
   if (r.lines.length) { state.tgtLines = (state.tgtLines || []).concat(r.lines.map(t => Object.assign(t, { on: true }))); autosave(); renderTgt(); drawGeo(); }
@@ -609,6 +620,7 @@ $('#bGeoTgtAdd').onclick = () => {
 $('#geoTgtList').addEventListener('change', e => { const c = e.target.closest('[data-tgo]'); if (!c) return; state.tgtLines[+c.dataset.tgo].on = c.checked; autosave(); drawGeo(); });
 $('#geoTgtList').addEventListener('click', e => { const x = e.target.closest('[data-tgx]'); if (!x) return; state.tgtLines.splice(+x.dataset.tgx, 1); if (!state.tgtLines.length) delete state.tgtLines; autosave(); renderTgt(); drawGeo(); });
 $('#geoMap').onchange = e => { state.geoMap = e.target.checked; autosave(); drawGeo(); };
+$('#geoCurveAlpha').oninput = e => { state.geoCurveAlpha = +e.target.value; $('#geoCurveAlphaV').textContent = Math.round(state.geoCurveAlpha * 100) + '%'; autosave(); drawGeo(); };
 
 /* Exports: the station-by-station comparison, and a short text summary for the daily report. */
 $('#bActCsv').onclick = () => { if (ACT.rows) download(safeName() + (apiTag() ? '_' + apiTag() : '') + '_actual_vs_plan.csv', WP.actualCsv(ACT.rows, ACT.dev), 'text/csv'); };
@@ -659,7 +671,7 @@ const geoClone = v => v == null ? null : JSON.parse(JSON.stringify(v));
 /* The current page's look as a preset (no data). */
 function geoPreTake(name) {
   const L = logsOf(state), cs = L ? L.curves : [];
-  return { name, split: Math.round(GEO.split * 1000) / 1000, logTops: LOGT.on, geoMap: state.geoMap !== false, geoCurve: state.geoCurve || null,
+  return { name, split: Math.round(GEO.split * 1000) / 1000, logTops: LOGT.on, geoMap: state.geoMap !== false, geoCurve: state.geoCurve || null, curveAlpha: geoCurveAlpha(),
     curves: cs.map(c => ({ name: c.name, trk: c.trk | 0, scale: geoClone(c.scale), color: c.color || null, fill: geoClone(c.fill) })) };
 }
 /* The preset entry for a curve: same name (any case), else the same kind (gamma, total gas, ROP, MSE). */
@@ -682,6 +694,7 @@ function geoPreApply(p) {
     const c = cs.find(x => nm(x.name) === nm(p.geoCurve)) || (g >= 0 ? cs.find(x => logGroup(x.name) === g) : null);
     state.geoCurve = c ? c.name : null; } else state.geoCurve = null;
   state.geoMap = p.geoMap !== false;
+  if (p.curveAlpha) state.geoCurveAlpha = p.curveAlpha;
   if (p.logTops != null) { LOGT.on = !!p.logTops; $('#logTopsOn').checked = LOGT.on; try { localStorage.setItem('wellplanner.logTops', LOGT.on ? '1' : '0'); } catch (e) {} }
   if (p.split) setGeoSplit(p.split, true);
   if (L) logChanged(); else { autosave(); renderLogs(); drawGeo(); }

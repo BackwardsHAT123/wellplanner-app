@@ -680,13 +680,14 @@ td.bad{color:var(--warn);font-weight:700}
       </div>
     </div>
     <div class="card" id="geoPreCard"><h3>Display presets</h3>
-      <div class="hint help" style="margin:0 0 6px">A preset keeps how the Geosteering page looks, not any data: each curve's track, Scale… (range, direction, log scale, colour) and Fill… (colour bar and its extent), the curve on path, the tops and map switches, and the height split between the logs and the TVD chart. Applying it matches curves by name (GR, Gamma and Gamma Ray count as the same, likewise total gas and ROP); curves the preset does not know are hidden. Ticking <b>Apply to new logs</b> makes that preset set up curves as you import them. Presets live in this browser and travel to your other computer in a work/home package (Export package); no well, log, survey or tops data goes with them.</div>
+      <div class="hint help" style="margin:0 0 6px">A preset keeps how the Geosteering page looks, not any data: each curve's track, Scale… (range, direction, log scale, colour) and Fill… (colour bar and its extent), the curve on path and its opacity, the tops and map switches, and the height split between the logs and the TVD chart. Applying it matches curves by name (GR, Gamma and Gamma Ray count as the same, likewise total gas and ROP); curves the preset does not know are hidden. Ticking <b>Apply to new logs</b> makes that preset set up curves as you import them. Presets live in this browser and travel to your other computer in a work/home package (Export package); no well, log, survey or tops data goes with them.</div>
       <div class="toolbar" style="flex-wrap:wrap;gap:6px"><select id="geoPreSel" style="width:auto;min-width:140px"></select><button id="bGeoPreApply" class="small">Apply</button><button id="bGeoPreDel" class="small ghost">Delete</button>
         <label class="chk" style="margin:0" title="Set up newly imported curves with this preset"><input type="checkbox" id="geoPreDef"><span>Apply to new logs</span></label></div>
       <div class="toolbar" style="gap:6px;margin-top:6px"><input id="geoPreName" placeholder="Preset name" style="width:180px"><button id="bGeoPreSave" class="small">Save current as preset</button></div>
       <div id="geoPreMsg" class="hint" style="margin:6px 0 0"></div>
     </div>
-    <div class="card"><h3>TVD vs MD chart</h3><label class="chk" title="Small plan view in the upper right of the TVD vs MD chart, with a marker at the MD under the cursor"><input type="checkbox" id="geoMap"><span>Plan view map in the upper right, tracking the cursor MD</span></label></div>
+    <div class="card"><h3>TVD vs MD chart</h3><label class="chk" title="Small plan view in the upper right of the TVD vs MD chart, with a marker at the MD under the cursor"><input type="checkbox" id="geoMap"><span>Plan view map in the upper right, tracking the cursor MD</span></label>
+      <div style="display:flex;gap:10px;align-items:center;font-size:14px;margin-top:6px" title="How see-through the log drawn along the wellbore (Curve on path) is, so a seismic section behind it can show through"><span>Curve on path opacity</span><input type="range" id="geoCurveAlpha" min="0.1" max="1" step="0.05" style="flex:1"><span id="geoCurveAlphaV" style="width:40px;text-align:right"></span></div></div>
     <div class="card" id="geoTgtCard"><h3>Target lines</h3>
       <div class="hint help" style="margin:0 0 6px">Paste the target line as the wellsite geologist sends it, one per line (an email that wraps it onto two lines, the second starting <i>TVD @ VS</i>, is read as one target), e.g. <i>Lateral Target 8223. TVD @ VS=0' is 7,661 with a dip rate of 89.58°, window +5'/-5'</i>. The dip is an inclination-style dip: 90° is flat, below 90° the target goes deeper along the vertical section, above 90° it comes up. VS is measured toward plan TD (the BHL), even if the well's own VS azimuth differs, and counted from the wellbore at the MD in the target's name: <i>TVD @ VS=0' is 7,661</i> on <i>Lateral Target 8223</i> means 7,661 ft TVD at 8,223 ft MD. A line with no MD counts VS from surface. The line is drawn on the TVD vs MD chart at that VS of the wellbore at each MD (actual survey and projection, then the plan), starting at the MD in its name (Lateral Target 8223 = issued at 8,223 ft MD). The latest shown target is magenta with its window shaded and runs on to TD; earlier ones are thin dashed lines that stop where the next one starts. Saved with the well.</div>
       <textarea id="geoTgtText" rows="2" style="width:100%;font-size:13px" placeholder="Lateral Target 8223. TVD @ VS=0' is 7,661 with a dip rate of 89.58°, window +5'/-5'"></textarea>
@@ -698,7 +699,7 @@ td.bad{color:var(--warn);font-weight:700}
       <div class="hint help" style="margin:0 0 6px">A screen capture of a time section along the planned track, drawn behind the TVD vs MD chart. Import it, then tie it to the plan by picking points on the planned path: where it crosses two tops in the curve (using the actual top depths once the wellsite geologist gives them) and plan TD work well. Depth between the points is straight in time (constant interval velocity), so it is exact at the picks and approximate between them; above the shallowest pick it carries on at the same rate. The picture is saved with the well.</div>
       <div class="toolbar"><button id="bSeisFile" title="PNG or JPG screen capture of the section">Import image…</button><input type="file" id="seisFile" accept="image/*" hidden><button id="bSeisPick">Pick tie points…</button><button class="ghost" id="bSeisDel">Remove</button></div>
       <label class="chk"><input type="checkbox" id="seisOn"><span>Show behind the TVD vs MD chart</span></label>
-      <div style="display:flex;gap:10px;align-items:center;font-size:14px;margin-top:6px"><span>Opacity</span><input type="range" id="seisAlpha" min="0.1" max="1" step="0.05" style="flex:1"><span id="seisAlphaV" style="width:40px;text-align:right"></span></div>
+      <div style="display:flex;gap:10px;align-items:center;font-size:14px;margin-top:6px"><span>Seismic opacity</span><input type="range" id="seisAlpha" min="0.1" max="1" step="0.05" style="flex:1"><span id="seisAlphaV" style="width:40px;text-align:right"></span></div>
       <div id="seisMsg" class="hint" style="margin:6px 0 0"></div>
     </div>
   </div>
@@ -924,20 +925,20 @@ td.bad{color:var(--warn);font-weight:700}
 
 <div id="wallPrint"></div>
 <!-- ?v=dev is replaced with a hash of the code by tools/publish_public.sh, so browsers never mix cached old and new files -->
-<script src="core.js?v=3c4f7f9a46"></script>
+<script src="core.js?v=9b5b724471"></script>
 <script src="assets/wall_logo.js"></script>
-<script src="app_main.js?v=3c4f7f9a46"></script>
-<script src="app_uncertainty.js?v=3c4f7f9a46"></script>
-<script src="app_3d.js?v=3c4f7f9a46"></script>
-<script src="app_charts.js?v=3c4f7f9a46"></script>
-<script src="app_logs.js?v=3c4f7f9a46"></script>
-<script src="app_seismic.js?v=3c4f7f9a46"></script>
-<script src="app_wall.js?v=3c4f7f9a46"></script>
-<script src="app_versions.js?v=3c4f7f9a46"></script>
-<script src="app_td.js?v=3c4f7f9a46"></script>
-<script src="app_project.js?v=3c4f7f9a46"></script>
-<script src="app_layout.js?v=3c4f7f9a46"></script>
-<script src="app_library.js?v=3c4f7f9a46"></script>
-<script src="app_sync.js?v=3c4f7f9a46"></script>
+<script src="app_main.js?v=9b5b724471"></script>
+<script src="app_uncertainty.js?v=9b5b724471"></script>
+<script src="app_3d.js?v=9b5b724471"></script>
+<script src="app_charts.js?v=9b5b724471"></script>
+<script src="app_logs.js?v=9b5b724471"></script>
+<script src="app_seismic.js?v=9b5b724471"></script>
+<script src="app_wall.js?v=9b5b724471"></script>
+<script src="app_versions.js?v=9b5b724471"></script>
+<script src="app_td.js?v=9b5b724471"></script>
+<script src="app_project.js?v=9b5b724471"></script>
+<script src="app_layout.js?v=9b5b724471"></script>
+<script src="app_library.js?v=9b5b724471"></script>
+<script src="app_sync.js?v=9b5b724471"></script>
 </body>
 </html>
