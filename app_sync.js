@@ -89,7 +89,7 @@ async function syncExport() {
     <table style="border-collapse:collapse;font-size:13px;width:100%"><thead><tr>${syncTh('')}${syncTh('Well')}${syncTh('File')}${syncTh('Saved', 1)}</tr></thead><tbody>` +
     src.map((s, i) => `<tr><td ${SYNC_TD}><input type="checkbox" data-sxi="${i}"${pre(s) ? ' checked' : ''}></td><td ${SYNC_TD}><b>${esc(s.names.join(', '))}</b></td><td ${SYNC_TD} class="mut">${esc(s.path)}</td><td ${SYNC_TD} style="text-align:right;white-space:nowrap">${syncWhen(s.saved)}</td></tr>`).join('') +
     `</tbody></table>
-    <label class="chk" style="margin-top:10px"><input type="checkbox" id="sxSet" checked><span>Include this computer's settings (clearance limits, setback, wall plot logo and display switches)</span></label>
+    <label class="chk" style="margin-top:10px"><input type="checkbox" id="sxSet" checked><span>Include this computer's settings (clearance limits, setback, wall plot logo, display switches and Geosteering display presets)</span></label>
     <label class="chk"><input type="checkbox" id="sxGz" checked><span>Compress (much smaller attachment; untick if your email refuses .gz files)</span></label>
     <div class="hint" id="sxCount" style="margin-top:6px"></div>`;
   const count = ov => { const n = ov.querySelectorAll('[data-sxi]:checked').length; ov.querySelector('#sxCount').textContent = n + ' of ' + src.length + ' plan file' + (src.length === 1 ? '' : 's') + ' ticked.'; };
