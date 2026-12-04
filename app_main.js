@@ -611,7 +611,8 @@ function renderPlanSummary(mm) {
     const w = misses.reduce((a, b) => (b.d - b.tol > a.d - a.tol ? b : a));
     html += st('Target miss', fmt(w.d, 1), 'ft · ' + esc(w.label), w.d > w.tol);
   }
-  html += `<div class="stat" id="kpiZone" data-mods="geo"${typeof LAYOUT !== 'undefined' && LAYOUT.tab === 'geo' ? '' : ' hidden'}></div>`;   // Geosteering only; filled by geoZoneKpi
+  { const geo = typeof LAYOUT !== 'undefined' && LAYOUT.tab === 'geo' ? '' : ' hidden';   // Geosteering only; filled by geoZoneKpi
+    html += `<div class="stat" id="kpiLast" data-mods="geo"${geo}></div><div class="stat" id="kpiZone" data-mods="geo"${geo}></div>`; }
   $('#stats').innerHTML = html;
   if (typeof geoZoneKpi === 'function') geoZoneKpi();
 }

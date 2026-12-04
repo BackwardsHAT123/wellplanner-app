@@ -260,10 +260,12 @@ function renderTgt() {
 }
 /* In-zone share in the KPI row (Geosteering tab): same numbers as the line in the TVD chart title. */
 function geoZoneKpi() {
+  const lk = $('#kpiLast'), last = ACT.rows && ACT.rows.length ? ACT.rows[ACT.rows.length - 1] : null;   // same card as on Plan vs actual, MD in bold rather than larger so the row fits
+  if (lk) lk.innerHTML = `<div class="k">Last actual MD / TVD</div><div class="v">` + (last ? `<span class="num"><b>${fmt(last.md, 0)}</b> / ${fmt(last.tvd, 0)}</span> <small>ft</small>` : '– <small>no actual survey</small>') + `</div>`;
   const el = $('#kpiZone'); if (!el) return;
   const zz = GEO.zone, z = zz && zz.z, ft = v => Math.round(v).toLocaleString();
   el.innerHTML = `<div class="k">${zz ? 'In ' + esc(zz.name) : 'In zone'}</div><div class="v">` + (z && z.total ? `${(100 * z.inside / z.total).toFixed(1)} <small>%</small>`   // short, so it fits on the KPI row
-    : `– <small>${zz ? 'no lateral' : 'no target zone'}</small>`) + `</div>`;
+    : `– <small>${zz ? 'no lateral' : 'none'}</small>`) + `</div>`;
   el.classList.toggle('bad', !!(z && z.total) && 100 * z.inside / z.total < GEO_ZONE_MIN);   // red, like the other KPIs that break a limit
   el.title = z && z.total ? `From the landing point to TD: inside ${ft(z.inside)} ft, above ${ft(z.above)} ft, below ${ft(z.below)} ft` : 'Pick a Target zone on the TVD vs MD chart';
 }
