@@ -601,7 +601,8 @@ function renderPlanSummary(mm) {
   $('#secLbl').textContent = `VS azimuth ${fmt(vsAzi, 1)}°`;
 
   const st = (k, v, sub, bad) => `<div class="stat${bad ? ' bad' : ''}"><div class="k">${k}</div><div class="v">${v}${sub ? ` <small>${sub}</small>` : ''}</div></div>`;
-  let html = st('Total MD', fmt(last.md, 0), 'ft') + st('TVD at TD', fmt(last.tvd, 0), 'ft');
+  const geoHid = typeof LAYOUT !== 'undefined' && LAYOUT.tab === 'geo' ? '' : ' hidden';   // Geosteering-only cards (Last actual first, In zone last), filled by geoZoneKpi
+  let html = `<div class="stat" id="kpiLast" data-mods="geo"${geoHid}></div>` + st('Total MD', fmt(last.md, 0), 'ft') + st('TVD at TD', fmt(last.tvd, 0), 'ft');
   if (isFinite(mm.kopMd)) html += st('Vert. section', fmt(mm.kopMd, 0), 'ft to KOP');
   html += st('Max inc', fmt(maxInc, 1), '°') + st('Max DLS', fmt(maxDls, 2), '°/100', maxDls > s.maxDls + 1e-6) +
     st('VS at TD', fmt(last.vs, 0), 'ft');
@@ -611,8 +612,7 @@ function renderPlanSummary(mm) {
     const w = misses.reduce((a, b) => (b.d - b.tol > a.d - a.tol ? b : a));
     html += st('Target miss', fmt(w.d, 1), 'ft · ' + esc(w.label), w.d > w.tol);
   }
-  { const geo = typeof LAYOUT !== 'undefined' && LAYOUT.tab === 'geo' ? '' : ' hidden';   // Geosteering only; filled by geoZoneKpi
-    html += `<div class="stat" id="kpiLast" data-mods="geo"${geo}></div><div class="stat" id="kpiZone" data-mods="geo"${geo}></div>`; }
+  html += `<div class="stat" id="kpiZone" data-mods="geo"${geoHid}></div>`;
   $('#stats').innerHTML = html;
   if (typeof geoZoneKpi === 'function') geoZoneKpi();
 }
