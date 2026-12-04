@@ -552,16 +552,16 @@ function renderActual() {
     st('Δ to plan at last station', fmt(ld.dist, 1), 'ft', ld.dist > 50 ? 'bad' : '') +
     st('Right / high of plan', `${fmt(ld.right, 1)} / ${fmt(ld.high, 1)}`, 'ft', '', 'left and low are negative') +
     st('Largest distance', fmt(mx.dist, 1), 'ft', '', `at MD ${fmt(mx.md, 0)}`) +
-    st('Max DLS, actual', fmt(dl.dls, 2), '°/100 ft', dl.dls > state.maxDls + 1e-6 ? 'bad' : '', `at MD ${fmt(dl.md, 0)} · alarm ${fmt(state.maxDls, 1)}`, 'maxdls');
+    st('Max DLS, actual', fmt(dl.dls, 2), '°/100', dl.dls > state.maxDls + 1e-6 ? 'bad' : '', `at MD ${fmt(dl.md, 0)} · alarm ${fmt(state.maxDls, 1)}`, 'maxdls');
   ACT.marks = { maxdls: { md: dl.md, label: `Max DLS ${fmt(dl.dls, 2)}°/100 ft · MD ${fmt(dl.md, 0)}` } };
   const pj = aheadOf(); let ah = '';
   if (pj) {
     const e = pj.proj.rows[pj.proj.rows.length - 1], rj = pj.rej, fm = (v, d) => (v >= 0 ? '+' : '−') + fmt(Math.abs(v), d);
-    ah = st('Build / turn rate', `${fm(pj.proj.br, 2)} / ${fm(pj.proj.tr, 2)}`, '°/100 ft') +
+    ah = st('Build / turn rate', `${fm(pj.proj.br, 2)} / ${fm(pj.proj.tr, 2)}`, '°/100') +
       st('Projected inc / azi', `${fmt(e.inc, 1)}° / ${fmt(e.azi, 1)}°`, '', '', `at MD ${fmt(e.md, 0)} · TVD ${fmt(e.tvd, 0)}`) +
       st('Projected Δ to plan', fmt(pj.dist, 1), 'ft', pj.dist > 50 ? 'bad' : '') +
       (rj.error ? st('To rejoin plan', 'n/a', '', '', rj.error) :
-        st('DLS to rejoin plan', fmt(rj.dls, 2), '°/100 ft', rj.dls > 6 ? 'bad' : '', `TF ${fm(rj.tf, 0)}° high side · ${fmt(rj.arc, 0)} ft · at plan MD ${fmt(pj.rejMd, 0)}`) +
+        st('DLS to rejoin plan', fmt(rj.dls, 2), '°/100', rj.dls > 6 ? 'bad' : '', `TF ${fm(rj.tf, 0)}° high side · ${fmt(rj.arc, 0)} ft · at plan MD ${fmt(pj.rejMd, 0)}`) +
         st('Arrives heading', `${fmt(rj.inc, 1)}° / ${fmt(rj.azi, 1)}°`, '', '', `plan ${fmt(rj.plan.inc, 1)}° / ${fmt(rj.plan.azi, 1)}°`));
   }
   $('#actAhead').innerHTML = ah;

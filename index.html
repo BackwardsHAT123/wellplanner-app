@@ -224,13 +224,16 @@ textarea{font:12px ui-monospace,Menlo,monospace;min-height:80px;resize:vertical}
 #kpis .stat .n{width:0;min-width:100%}   /* the note line never widens the box */
 #kpis .stat.bad{background:color-mix(in srgb,var(--warn) 14%,var(--panel));border-color:var(--warn)}   /* over its limit */
 #kpis .stat[data-mark]{cursor:help}          /* hovering points the value out on the plots */
-/* Plan vs actual: drilled numbers on the first row, projected ones on the second; each row's boxes share its width equally.
- * A value may wrap at its spaces (before the unit, around " / "); numbers have no spaces so they never break. */
-#kpis .kpiset[data-mods="actual"]{flex-direction:column;flex-wrap:nowrap;gap:6px}
-#kpis .kpiset[data-mods="actual"]>.stats{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;margin:0}
-#kpis .kpiset[data-mods="actual"]>.stats:empty{display:none}
-#kpis .kpiset[data-mods="actual"] .stat{min-width:0}
-#kpis .kpiset[data-mods="actual"] .stat .v{white-space:normal}
+/* Plan vs actual: drilled and projected numbers on one row of equal-width boxes. A value may wrap at its spaces (before the
+ * unit, around " / "); numbers have no spaces so they never break. Note lines are cut to the box width. */
+#kpis .kpiset[data-mods="actual"]{flex-wrap:nowrap}
+#kpis .kpiset[data-mods="actual"]>.stats{display:contents}
+#kpis .kpiset[data-mods="actual"] .stat{min-width:0;flex:1 1 0}
+#kpis .kpiset[data-mods="actual"] .stat .k{font-size:12px}
+#kpis .kpiset[data-mods="actual"] .stat{padding:4px 5px}
+#kpis .kpiset[data-mods="actual"] .stat .v{white-space:normal;font-size:14px}
+#kpis .kpiset[data-mods="actual"] .stat .v small{font-size:12px}
+#kpis .kpiset[data-mods="actual"] .stat .v .vbig{font-size:1em}
 .stickytop{position:sticky;top:-12px;z-index:20;background:var(--bg);margin:-12px -12px 5px;padding:12px 12px 0;border-bottom:1px solid var(--line)}
 .stickytop .tabs{margin-bottom:8px}
 @media (prefers-reduced-motion:reduce){button{transition:none}}
@@ -925,20 +928,20 @@ td.bad{color:var(--warn);font-weight:700}
 
 <div id="wallPrint"></div>
 <!-- ?v=dev is replaced with a hash of the code by tools/publish_public.sh, so browsers never mix cached old and new files -->
-<script src="core.js?v=02a05bf109"></script>
+<script src="core.js?v=1542f9ee22"></script>
 <script src="assets/wall_logo.js"></script>
-<script src="app_main.js?v=02a05bf109"></script>
-<script src="app_uncertainty.js?v=02a05bf109"></script>
-<script src="app_3d.js?v=02a05bf109"></script>
-<script src="app_charts.js?v=02a05bf109"></script>
-<script src="app_logs.js?v=02a05bf109"></script>
-<script src="app_seismic.js?v=02a05bf109"></script>
-<script src="app_wall.js?v=02a05bf109"></script>
-<script src="app_versions.js?v=02a05bf109"></script>
-<script src="app_td.js?v=02a05bf109"></script>
-<script src="app_project.js?v=02a05bf109"></script>
-<script src="app_layout.js?v=02a05bf109"></script>
-<script src="app_library.js?v=02a05bf109"></script>
-<script src="app_sync.js?v=02a05bf109"></script>
+<script src="app_main.js?v=1542f9ee22"></script>
+<script src="app_uncertainty.js?v=1542f9ee22"></script>
+<script src="app_3d.js?v=1542f9ee22"></script>
+<script src="app_charts.js?v=1542f9ee22"></script>
+<script src="app_logs.js?v=1542f9ee22"></script>
+<script src="app_seismic.js?v=1542f9ee22"></script>
+<script src="app_wall.js?v=1542f9ee22"></script>
+<script src="app_versions.js?v=1542f9ee22"></script>
+<script src="app_td.js?v=1542f9ee22"></script>
+<script src="app_project.js?v=1542f9ee22"></script>
+<script src="app_layout.js?v=1542f9ee22"></script>
+<script src="app_library.js?v=1542f9ee22"></script>
+<script src="app_sync.js?v=1542f9ee22"></script>
 </body>
 </html>
