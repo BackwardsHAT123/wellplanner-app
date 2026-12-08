@@ -352,9 +352,9 @@ function geoZoneKpi() {
  * first station that reaches the plan's landing inclination less 2°, so an early or late landing is measured as drilled; until the
  * actual gets there, the plan's landing MD. Null for a well with no landing (vertical): then the whole path counts. */
 function geoLandMd(path, actual) {
-  const L = M.markers && (M.markers.find(m => m.label === 'Landing') || M.markers.find(m => m.label === 'Target')); if (!L) return null;
-  if (!actual) return L.row.md;
-  const r = path.find(q => q.inc >= L.row.inc - 2); return r ? r.md : L.row.md;
+  const L = landingRow(); if (!L) return null;
+  if (!actual) return L.md;
+  const r = path.find(q => q.inc >= L.inc - 2); return r ? r.md : L.md;
 }
 /* Picker for the curve drawn along the path: the loaded curves by name, remembered per well as state.geoCurve. */
 function geoCurvePick() {
@@ -538,12 +538,15 @@ zmenu.onclick = e => {
   }
   LOGZ.mode = 0; LOGZ.start = null; LOGZ.lo = geoLateralLo(); LOGZ.hi = null; drawLogs();
 };
-/* Left end of the Entire lateral zoom: 400 ft above the Landing point (or the first target), else the plan's TD. */
-function geoLateralLo() {
-  const L = M.markers && (M.markers.find(m => m.label === 'Landing') || M.markers.find(m => m.label === 'Target'));
-  const from = L ? L.row.md : (M.survey && M.survey.length ? M.survey[M.survey.length - 1].md : 0);
-  return Math.max(0, from - 400);
+/* The plan station where the lateral starts: the Landing (or first target) marker. Manual-section plans have neither, so there it is
+ * the first station within 2° of the well's highest inclination (capped at 80°). Null for a near-vertical well. */
+function landingRow() {
+  const L = M.markers && (M.markers.find(m => m.label === 'Landing') || M.markers.find(m => m.label === 'Target')); if (L) return L.row;
+  const sv = M.survey || [], top = sv.reduce((a, r) => Math.max(a, r.inc), 0);
+  return top >= 30 ? sv.find(r => r.inc >= Math.min(80, top - 2)) : null;
 }
+/* Left end of the Entire lateral zoom: 400 ft above the start of the lateral; a vertical well shows from surface. */
+function geoLateralLo() { const r = landingRow(); return r ? Math.max(0, r.md - 400) : 0; }
 $('#bLogZoomReset').onclick = () => { LOGZ.lo = LOGZ.hi = null; LOGZ.mode = 0; drawLogs(); };
 $('#logTracks').addEventListener('click', e => {
   const c = e.target.closest('canvas'); if (!LOGZ.mode || !c || !c._lc) return;
