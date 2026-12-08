@@ -1449,7 +1449,7 @@
       const vals = cells.map((x, i) => ({ i, v: i > first ? depth(x) : null })).filter(x => x.v !== null);
       if (!n || !vals.length) { skipped.push(raw.trim()); return; }
       let plug = null, p = vals;
-      if (tabbed && plugCol >= 0) { const hit = vals.find(x => x.i === plugCol); if (hit) { plug = hit.v; p = vals.filter(x => x !== hit); } }
+      if (tabbed && plugCol >= 0) { let hit = vals.find(x => x.i === plugCol); if (hit) { const d = vals.reduce((a, b) => b.v > a.v ? b : a); if (d.v > hit.v) hit = d; plug = hit.v; p = vals.filter(x => x !== hit); } }   // a header out of line with its rows: the plug is still the deepest
       else if (vals.length > 1) { const hit = vals.reduce((a, b) => b.v > a.v ? b : a); plug = hit.v; p = vals.filter(x => x !== hit); }
       byN.set(n, { n, plug, perfs: p.map(x => x.v).sort((a, b) => a - b) });
     });
@@ -1466,7 +1466,30 @@
     });
   }
 
-  const api = { parseStages, stageIntervals, parseTgtLines, tgtTvd, tgtOrder, tgtAzimuth, tgtDistance, tgtDistanceCsv, hAlong, hAtMd, seisFit, seisPy, parseTopsText, tdPrep, tdRun, torqueDrag, maxSlideWob, TD_OPS, resolveTops, actualCsv, compactJson, colorAt, inZone, projectAhead, rejoinPlan, parseLAS, parseLogCSV, packLogCurve, logDepth, logRange, logSeries, ringFootage, formationMds, topTvdAt, toolFace, wallSectionRows, parseActualText, tvdCheck, surveyToSections, actualSurvey, planAtMd, planVsActual, ERR_PRESETS, errorModel, sigmaAlong, separationSF, D2R, R2D, norm360, radius, dirVec, buildStations, computeSurvey, geom, solve2D,
+  /* Shots in a stage: clusters x gun length (ft) x shots per foot; null until both are entered. */
+  const stageShots = s => s && s.gun > 0 && s.spf > 0 ? Math.round(s.perfs.length * s.gun * s.spf * 10) / 10 : null;
+  /* "1-5, 8" <-> [1, 2, 3, 4, 5, 8] (stage numbers a tracer went into). */
+  function parseRanges(text) {
+    const out = new Set();
+    String(text || '').replace(/(\d+)(?:\s*(?:-|–|to)\s*(\d+))?/gi, (m, a, b) => { let x = +a, y = b ? +b : +a; if (y < x) [x, y] = [y, x]; for (let n = x; n <= Math.min(y, x + 999); n++) if (n > 0) out.add(n); return m; });
+    return [...out].sort((a, b) => a - b);
+  }
+  function formatRanges(list) {
+    const out = [];
+    list.slice().sort((a, b) => a - b).forEach(n => { const r = out[out.length - 1]; if (r && n === r[1] + 1) r[1] = n; else out.push([n, n]); });
+    return out.map(([a, b]) => a === b ? String(a) : a + '-' + b).join(', ');
+  }
+  /* One line per stage with its depths, guns and the tracers pumped into it. */
+  function stageCsv(stages, tracers) {
+    const q = v => /[",\n]/.test(v) ? '"' + String(v).replace(/"/g, '""') + '"' : v;
+    const names = (n, phase) => q((tracers || []).filter(t => t.phase === phase && t.stages.includes(n)).map(t => t.name).join('; '));
+    const iv = stageIntervals(stages), deep = Math.max(0, ...stages.map(s => s.perfs.length));
+    const head = ['Stage', 'Top MD', 'Bottom MD', 'Plug MD', 'Clusters', 'Gun length ft', 'Shots per ft', 'Shots', 'Oil tracers', 'Water tracers'].concat(Array.from({ length: deep }, (_, i) => 'Cluster ' + (i + 1) + ' MD'));
+    return [head.join(',')].concat(stages.map((s, i) => [s.n, iv[i].top, iv[i].bot, s.plug != null ? s.plug : '', s.perfs.length, s.gun || '', s.spf || '', stageShots(s) != null ? stageShots(s) : '', names(s.n, 'oil'), names(s.n, 'water')]
+      .concat(s.perfs.slice().reverse()).join(','))).join('\n') + '\n';      // cluster 1 is the deepest, as in the completion table
+  }
+
+  const api = { stageShots, parseRanges, formatRanges, stageCsv, parseStages, stageIntervals, parseTgtLines, tgtTvd, tgtOrder, tgtAzimuth, tgtDistance, tgtDistanceCsv, hAlong, hAtMd, seisFit, seisPy, parseTopsText, tdPrep, tdRun, torqueDrag, maxSlideWob, TD_OPS, resolveTops, actualCsv, compactJson, colorAt, inZone, projectAhead, rejoinPlan, parseLAS, parseLogCSV, packLogCurve, logDepth, logRange, logSeries, ringFootage, formationMds, topTvdAt, toolFace, wallSectionRows, parseActualText, tvdCheck, surveyToSections, actualSurvey, planAtMd, planVsActual, ERR_PRESETS, errorModel, sigmaAlong, separationSF, D2R, R2D, norm360, radius, dirVec, buildStations, computeSurvey, geom, solve2D,
     plssName, ptRingDist, sectionsNear, insetRing, ptInRing, pathFootage,
     planFromTargets, lateralSections, offsetGround, lastAtSection, parseSurveyText, separation, ptSegDist, padSlot, padSlots, spaceLaterals,
     CRS, FT_PER_M, toGrid, toLatLon, convergence, parsePair };

@@ -259,7 +259,7 @@ async function swapSlots(o) {
 function createWellAtSlot(c, r) {
   const src = state, w = JSON.parse(JSON.stringify(src)), p = WP.padSlot(project.pad, c, r, state.crs);
   const dn = p.n - src.surface.n, de = p.e - src.surface.e;
-  w.name = 'Well ' + (project.wells.length + 1); w.slot = { c, r }; delete w.noSlot; w.api = ''; w.actual = null; delete w.stages; w.wall = Object.assign(WALL_DEF(), { plan: (w.wall && w.wall.plan) || 'Design #1' });   // the copy starts without logs
+  w.name = 'Well ' + (project.wells.length + 1); w.slot = { c, r }; delete w.noSlot; w.api = ''; w.actual = null; delete w.stages; delete w.tracers; w.wall = Object.assign(WALL_DEF(), { plan: (w.wall && w.wall.plan) || 'Design #1' });   // the copy starts without logs
   w.surface = { n: p.n, e: p.e };
   w.targets.forEach(t => { t.n += dn; t.e += de; });      // same geometry, moved with the surface location
   project.wells.push(w);
@@ -289,7 +289,7 @@ $('#impSurveyFile').onchange = async e => {
   const free = choice === 'new' ? WP.padSlots(project.pad, project.pad.cols, project.pad.rows, state.crs).find(sl => !wellAtSlot(sl.c, sl.r)) : null;
   const w = choice === 'here' ? state : JSON.parse(JSON.stringify(state));
   if (choice === 'new') {
-    w.name = fname; w.api = ''; w.actual = null; delete w.stages; w.wall = Object.assign(WALL_DEF(), { plan: (state.wall && state.wall.plan) || 'Design #1' });
+    w.name = fname; w.api = ''; w.actual = null; delete w.stages; delete w.tracers; w.wall = Object.assign(WALL_DEF(), { plan: (state.wall && state.wall.plan) || 'Design #1' });
     if (free) { w.slot = { c: free.c, r: free.r }; delete w.noSlot; w.surface = { n: free.n, e: free.e }; }
     else { w.slot = null; w.noSlot = true; w.surface = { n: state.surface.n, e: state.surface.e }; }
   }
