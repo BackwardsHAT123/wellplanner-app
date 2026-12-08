@@ -194,6 +194,7 @@ function drawGeoTvd(lo, hi, anyRight) {
   }
   lineChart('cvGeoTvd', { xl: 'Measured depth (ft)', xrange: [lo, hi], padRight: anyRight, dropLines: true, cursor: ACT.hov ? ACT.hov.md : null, series,
     under: (g, P) => { if (typeof seisUnder === 'function') seisUnder(g, P); if (band) geoTgtBand(g, P, band); } });
+  drawGeoDist(along, pl, lo, hi, anyRight);
   const cv = $('#cvGeoTvd'); if (!cv._lc || !cv.offsetParent) return;
   const g = cv.getContext('2d'); g.save(); g.setTransform(window.devicePixelRatio || 1, 0, 0, window.devicePixelRatio || 1, 0, 0);
   geoCurveOnPath(g, cv._lc, along, lo, hi);
@@ -215,15 +216,14 @@ function drawGeoTvd(lo, hi, anyRight) {
  * lines are thin dashed and stop where the next one takes over. Returns the live window's edges for geoTgtBand, or null. */
 const TGT_COL = '#d946ef';
 function geoTgtSeries(series, along, pl, lo, hi) {
-  const ts = (state.tgtLines || []).map((t, i) => ({ t, i })).filter(o => o.t.on !== false)
-    .sort((a, b) => (a.t.md != null ? a.t.md : -Infinity) - (b.t.md != null ? b.t.md : -Infinity) || a.i - b.i).map(o => o.t);   // no MD: as pasted, first
+  const ts = WP.tgtOrder(state.tgtLines);   // by issue MD; no MD: as pasted, first
   if (!ts.length || !along || !along.length) return null;
   // VS as the geologist measures it: from the surface location toward the plan's TD (BHL), so "TVD @ VS=0" is the TVD where
   // the wellbore passes the surface location in that direction (not at the MD the line was issued at; the MD only says from
   // where the line is drawn). This is independent of the well's own VS azimuth (on a hook well that
   // follows the build toward the heel and runs negative along the lateral). Past the actual's end the plan carries on, shifted to
   // meet it, so the line has no jump where the projection stops.
-  const ref = pl && pl.length > 1 ? pl : along, o = ref[0], bhl = ref[ref.length - 1], A = Math.atan2(bhl.e - o.e, bhl.n - o.n);
+  const ref = pl && pl.length > 1 ? pl : along, o = ref[0], A = WP.tgtAzimuth(ref);
   const vsOf = r => (r.n - o.n) * Math.cos(A) + (r.e - o.e) * Math.sin(A);
   const end = along[along.length - 1].md, more = pl && pl.length && pl[pl.length - 1].md > end ? pl.filter(r => r.md > end) : [];
   const shift = more.length ? vsOf(along[along.length - 1]) - vsOf(WP.planAtMd(pl, end)) : 0;
@@ -252,6 +252,48 @@ function geoTgtBand(g, P, b) {
   [...b.bot].reverse().forEach(p => g.lineTo(P.X(p[0]), P.Y(p[1]))); g.closePath(); g.fill(); g.restore();
 }
 /* Target lines card in the Well logs panel: one row per line, newest last, with a show switch and remove. */
+/* Vertical distance from the live target line at every foot of MD (WP.tgtDistance): actual survey plus projection to the bit, or
+ * the plan when there is no actual survey. Cached on the path and the lines, since hovering redraws the charts every frame. */
+let GEO_DIST = { key: '', rows: [] };
+function geoDistRows(along, pl) {
+  if (!along || along.length < 2 || !WP.tgtOrder(state.tgtLines).length) return [];
+  const ref = pl && pl.length > 1 ? pl : along, A = WP.tgtAzimuth(ref), actEnd = ACT.rows ? ACT.rows[ACT.rows.length - 1].md : null, b = along[along.length - 1];
+  const key = [along.length, along[0].md, b.md, b.tvd, b.n, b.e, A, actEnd, JSON.stringify(state.tgtLines)].join('|');
+  if (GEO_DIST.key !== key) GEO_DIST = { key, rows: WP.tgtDistance(along, A, state.tgtLines, 1, actEnd), az: WP.norm360(A * 180 / Math.PI) };
+  return GEO_DIST.rows;
+}
+/* Strip chart under TVD vs MD on the same MD axis: + above the live target line, - below, its window shaded, a dashed line where
+ * the next target line takes over. The title gives the distance at the bit and the share of actual footage inside the window. */
+function drawGeoDist(along, pl, lo, hi, anyRight) {
+  const rows = geoDistRows(along, pl);
+  if (!rows.length) { $('#geoDistStat').textContent = ''; return; }
+  $('#cvGeoDist').style.height = GEO.distH + 'px';
+  const vis = rows.filter(r => r.md >= lo - 1 && r.md <= hi + 1), ink = css('--ink'), ft1 = v => (Math.abs(v) < 0.05 ? 0 : v).toFixed(1);
+  const pts = src => vis.filter(r => r.src === src).map(r => [r.md, r.above]), lastAct = vis.filter(r => r.src === 'actual').pop();
+  const series = [];
+  ['plan', 'actual', 'projected'].forEach(src => { const p = pts(src); if (src === 'projected' && p.length && lastAct) p.unshift([lastAct.md, lastAct.above]); if (p.length > 1 || (src !== 'projected' && p.length)) series.push({ name: src === 'plan' ? 'Plan' : src === 'actual' ? 'Actual' : 'Projected', color: src === 'plan' ? css('--accent') : ink, width: src === 'projected' ? 2 : 2.5, dash: src === 'projected' ? [6, 4] : null, pts: p }); });
+  if (series[0]) series[0].scale = { fit: true };
+  const win = vis.filter(r => r.up != null && r.dn != null);
+  if (win.length) series.push({ name: '', color: 'transparent', noLegend: true, pts: [[win[0].md, Math.max(...win.map(r => r.up))], [win[0].md, -Math.max(...win.map(r => r.dn))]] });   // window always in view
+  const takes = []; for (let i = 1; i < rows.length; i++) if (rows[i].name !== rows[i - 1].name) takes.push({ x: rows[i].md, color: TGT_COL });
+  lineChart('cvGeoDist', { xl: 'Measured depth (ft)', xrange: [lo, hi], padRight: anyRight, dropLines: true, cursor: ACT.hov ? ACT.hov.md : null, series, vlines: takes,
+    hlines: [{ y: 0, color: TGT_COL, label: 'Target line' }],
+    under: (g, P) => { g.save(); g.fillStyle = TGT_COL; g.globalAlpha = 0.13;       // each row's own window, so a new line's window shows from its MD
+      let i = 0; while (i < win.length) { let j = i; while (j + 1 < win.length && win[j + 1].name === win[i].name && win[j + 1].md - win[j].md < 1.5) j++;
+        const a = win[i], b = win[j]; g.fillRect(P.X(a.md), P.Y(a.up), P.X(b.md) - P.X(a.md), P.Y(-a.dn) - P.Y(a.up)); i = j + 1; }   // one block per line: its window is fixed
+      g.restore(); } });
+  const act = rows.filter(r => r.src !== 'projected'), aw = act.filter(r => r.inWin != null), bit = rows[rows.length - 1];
+  const at = r => `${ft1(Math.abs(r.above))} ft ${r.above >= 0.05 ? 'above' : r.above <= -0.05 ? 'below' : 'on'} ${esc(r.name)}`;
+  $('#geoDistStat').textContent = `${bit.src === 'projected' ? 'At bit (projected)' : bit.src === 'plan' ? 'At plan TD' : 'At last survey'}: ${at(bit)}` +
+    (bit.src === 'projected' && act.length ? ` · last survey ${at(act[act.length - 1])}` : '') +
+    (aw.length ? ` · in window ${(100 * aw.filter(r => r.inWin).length / aw.length).toFixed(1)}% of ${aw.length.toLocaleString()} ft` : '');
+}
+$('#bGeoDistCsv').onclick = () => {
+  const sv = ACT.rows, pj = sv && aheadOf(), pl = M.survey;
+  const along = sv ? sv.concat(pj ? pj.proj.rows.filter(r => r.md > sv[sv.length - 1].md) : []) : pl, rows = geoDistRows(along, pl);
+  if (!rows.length) { $('#geoDistStat').textContent = 'Nothing to export: add a target line and a survey first.'; return; }
+  download(safeName() + (apiTag() ? '_' + apiTag() : '') + '_target_distance.csv', WP.tgtDistanceCsv(rows, GEO_DIST.az), 'text/csv');
+};
 function renderTgt() {
   const ts = state.tgtLines || [], ft = v => fmt(v, v % 1 ? 1 : 0);
   ts.forEach(t => { if (t.md === undefined) { const m = /target\s*#?\s*([\d,]+(?:\.\d+)?)/i.exec(t.name || ''), v = m ? parseFloat(m[1].replace(/,/g, '')) : NaN; t.md = v >= 500 ? v : null; } });   // lines added before the MD was read
@@ -368,7 +410,7 @@ const GEO_BELOW = 0.15;     // room under the bit on the TVD chart, as a share o
  * (dragged on the divider between them, kept in this browser and in display presets; default 40 / 60). */
 const GEO_SPLIT = 0.4, GEO_SPLIT_KEY = 'wellplanner.geoSplit';
 const GEO = { split: GEO_SPLIT, logH: 300, tvdH: 300, trackH: (i, n) => { const u = Math.max(44, (GEO.logH - 30) / n); return Math.round(i === n - 1 ? u + 30 : u); } };
-function layoutGeo(hasLogs, hasTvd) {
+function layoutGeo(hasLogs, hasTvd, hasDist) {
   const main = $('main'), pane = $('#pane-geo'); pane.style.height = '';
   const top = pane.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop;
   const avail = Math.max(420, main.clientHeight - top - 24);       // main keeps 40px of padding at the bottom, less the pane's -20px margin, less a little slack
@@ -379,17 +421,20 @@ function layoutGeo(hasLogs, hasTvd) {
   const room = avail - helpH - 5 * n - (n > 1 ? 16 : 0);                   // 16: the divider and the gaps either side
   const ls = n > 1 ? Math.max(180, Math.min(room - 180, room * GEO.split)) : room;   // neither below 180px   // section heights, each with 40px of title and padding
   GEO.logH = ls - 40; GEO.tvdH = (n > 1 ? room - ls : room) - 40;
+  if (hasDist) { const d = Math.max(150, Math.round((GEO.tvdH + 40) * 0.3)); GEO.tvdH = Math.max(150, GEO.tvdH - d - 5); GEO.distH = d - 40; }   // distance strip: 30% of the TVD chart's share
   // an enlarged log or TVD chart (app_layout.js) takes the height of its box instead
   const mx = typeof PMAX !== 'undefined' && PMAX.el;          // PMAX loads after this file
   if (mx && mx.id === 'logPlot') GEO.logH = Math.max(150, mx.clientHeight - 50);
   if (mx && mx.id === 'geoTvd') GEO.tvdH = Math.max(150, mx.clientHeight - 50);
+  if (mx && mx.id === 'geoDist') GEO.distH = Math.max(150, mx.clientHeight - 50);
 }
 function drawGeo() {
   if (!paneOn('geo')) return;
   if (LOGZ.lat) { LOGZ.lat = false; if (LOGZ.lo == null && LOGZ.hi == null && M.survey) LOGZ.lo = geoLateralLo(); }   // well with a seismic section: opens on Entire lateral
   const L = logsOf(state), hasLogs = !!(L && L.curves.some(c => c.trk > 0)), hasTvd = !!(ACT.rows || M.survey);
-  $('#logPlot').hidden = !hasLogs; $('#geoTvd').hidden = !hasTvd;
-  layoutGeo(hasLogs, hasTvd);
+  const hasDist = hasTvd && WP.tgtOrder(state.tgtLines).length > 0;
+  $('#logPlot').hidden = !hasLogs; $('#geoTvd').hidden = !hasTvd; $('#geoDist').hidden = !hasDist;
+  layoutGeo(hasLogs, hasTvd, hasDist);
   if (hasLogs) drawLogs();
   else if (hasTvd) {          // no logs: the TVD chart keeps its own zoom (wheel), same LOGZ
     const rows = ACT.rows || M.survey, lo0 = rows[0].md; GEO.full = [lo0, geoHi(rows[rows.length - 1].md, lo0)];
@@ -466,6 +511,8 @@ function geoWheel(e) {
 }
 $('#logTracks').addEventListener('wheel', geoWheel, { passive: false });
 $('#cvGeoTvd').addEventListener('wheel', geoWheel, { passive: false });
+$('#cvGeoDist').addEventListener('wheel', geoWheel, { passive: false });
+attachApHover($('#cvGeoDist'), e => e.currentTarget);
 $('#logTopsOn').checked = LOGT.on;
 $('#logTopsOn').onchange = e => { LOGT.on = e.target.checked; try { localStorage.setItem('wellplanner.logTops', LOGT.on ? '1' : '0'); } catch (x) {} drawLogs(); };
 function logChanged() { touchLogs(state); autosave(); renderLogs(); drawGeo(); }

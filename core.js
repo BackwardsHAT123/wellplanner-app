@@ -1394,8 +1394,42 @@
   }
   /* TVD of a target line at a vertical section. */
   function tgtTvd(t, vs) { return t.tvd0 + (vs - (t.vs0 || 0)) * Math.tan((90 - t.dip) * D2R); }
+  /* Shown target lines in the order they take over: by the MD they were issued at (lines with no MD first, as pasted). Each one
+   * is live from its MD until the next one's. */
+  function tgtOrder(lines) {
+    return (lines || []).map((t, i) => ({ t, i })).filter(o => o.t.on !== false)
+      .sort((a, b) => (a.t.md != null ? a.t.md : -Infinity) - (b.t.md != null ? b.t.md : -Infinity) || a.i - b.i).map(o => o.t);
+  }
+  /* Azimuth (radians, grid) target-line VS is measured along: surface location toward the last station of ref (plan TD / BHL). */
+  function tgtAzimuth(ref) { const o = ref[0], b = ref[ref.length - 1]; return Math.atan2(b.e - o.e, b.n - o.n); }
+  /* Vertical distance from the live target line at every step ft of MD along the wellbore path (actual survey plus projection),
+   * from where the first shown line was issued to the end of the path. VS is from the path's first station (the surface
+   * location) along azimuth A (radians). above = target TVD - wellbore TVD, so + is above the line, - below it.
+   * actEnd: last actual survey MD (src 'actual' to there, 'projected' past it; null = the path is the plan, src 'plan').
+   * Rows: { md, tvd, vs, name, ttvd, above, up, dn, inWin, src }. */
+  function tgtDistance(path, A, lines, step, actEnd) {
+    const ts = tgtOrder(lines); step = step > 0 ? step : 1;
+    if (!ts.length || !path || path.length < 2) return [];
+    const o = path[0], c = Math.cos(A), sn = Math.sin(A), end = path[path.length - 1].md;
+    const from = Math.max(path[0].md, ts[0].md != null ? ts[0].md : -Infinity), out = [];
+    let k = 0;
+    for (let md = Math.ceil(from / step) * step; md <= end + 1e-9; md += step) {
+      while (k + 1 < ts.length && (ts[k + 1].md == null || ts[k + 1].md <= md)) k++;
+      const t = ts[k], r = planAtMd(path, md), vs = (r.n - o.n) * c + (r.e - o.e) * sn, ttvd = tgtTvd(t, vs), above = ttvd - r.tvd;
+      out.push({ md, tvd: r.tvd, vs, name: t.name, ttvd, above, up: t.up, dn: t.dn,
+        inWin: t.up != null && t.dn != null ? above <= t.up + 1e-9 && above >= -t.dn - 1e-9 : null, src: actEnd == null ? 'plan' : md > actEnd + 1e-9 ? 'projected' : 'actual' });
+    }
+    return out;
+  }
+  /* CSV of tgtDistance rows (one per ft), for a spreadsheet. */
+  function tgtDistanceCsv(rows, azDeg) {
+    const f = (v, d) => v == null || !isFinite(v) ? '' : v.toFixed(d), q = s => /[",]/.test(s) ? '"' + String(s).replace(/"/g, '""') + '"' : s;
+    return `# Vertical distance from the wellsite geologist's target line; VS from the surface location along ${f(azDeg, 1)} deg grid; + = above the line, - = below\n` +
+      'MD (ft),TVD (ft),VS (ft),Target line,Target TVD (ft),Above (+) / below (-) target (ft),Window above (ft),Window below (ft),In window,Source\n' +
+      rows.map(r => [f(r.md, 1), f(r.tvd, 2), f(r.vs, 1), q(r.name), f(r.ttvd, 2), f(r.above, 2), f(r.up, 1), f(r.dn, 1), r.inWin == null ? '' : r.inWin ? 'yes' : 'no', r.src].join(',')).join('\n') + '\n';
+  }
 
-  const api = { parseTgtLines, tgtTvd, hAlong, hAtMd, seisFit, seisPy, parseTopsText, tdPrep, tdRun, torqueDrag, maxSlideWob, TD_OPS, resolveTops, actualCsv, compactJson, colorAt, inZone, projectAhead, rejoinPlan, parseLAS, parseLogCSV, packLogCurve, logDepth, logRange, logSeries, ringFootage, formationMds, topTvdAt, toolFace, wallSectionRows, parseActualText, tvdCheck, surveyToSections, actualSurvey, planAtMd, planVsActual, ERR_PRESETS, errorModel, sigmaAlong, separationSF, D2R, R2D, norm360, radius, dirVec, buildStations, computeSurvey, geom, solve2D,
+  const api = { parseTgtLines, tgtTvd, tgtOrder, tgtAzimuth, tgtDistance, tgtDistanceCsv, hAlong, hAtMd, seisFit, seisPy, parseTopsText, tdPrep, tdRun, torqueDrag, maxSlideWob, TD_OPS, resolveTops, actualCsv, compactJson, colorAt, inZone, projectAhead, rejoinPlan, parseLAS, parseLogCSV, packLogCurve, logDepth, logRange, logSeries, ringFootage, formationMds, topTvdAt, toolFace, wallSectionRows, parseActualText, tvdCheck, surveyToSections, actualSurvey, planAtMd, planVsActual, ERR_PRESETS, errorModel, sigmaAlong, separationSF, D2R, R2D, norm360, radius, dirVec, buildStations, computeSurvey, geom, solve2D,
     plssName, ptRingDist, sectionsNear, insetRing, ptInRing, pathFootage,
     planFromTargets, lateralSections, offsetGround, lastAtSection, parseSurveyText, separation, ptSegDist, padSlot, padSlots, spaceLaterals,
     CRS, FT_PER_M, toGrid, toLatLon, convergence, parsePair };
