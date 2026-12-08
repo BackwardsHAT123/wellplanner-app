@@ -218,8 +218,9 @@ function geoTgtSeries(series, along, pl, lo, hi) {
   const ts = (state.tgtLines || []).map((t, i) => ({ t, i })).filter(o => o.t.on !== false)
     .sort((a, b) => (a.t.md != null ? a.t.md : -Infinity) - (b.t.md != null ? b.t.md : -Infinity) || a.i - b.i).map(o => o.t);   // no MD: as pasted, first
   if (!ts.length || !along || !along.length) return null;
-  // VS as the geologist measures it: toward the plan's TD (BHL), counted from the wellbore at the target's MD (VS=0 there), or
-  // from surface for a line with no MD, whatever the well's own VS azimuth (on a hook well that
+  // VS as the geologist measures it: from the surface location toward the plan's TD (BHL), so "TVD @ VS=0" is the TVD where
+  // the wellbore passes the surface location in that direction (not at the MD the line was issued at; the MD only says from
+  // where the line is drawn). This is independent of the well's own VS azimuth (on a hook well that
   // follows the build toward the heel and runs negative along the lateral). Past the actual's end the plan carries on, shifted to
   // meet it, so the line has no jump where the projection stops.
   const ref = pl && pl.length > 1 ? pl : along, o = ref[0], bhl = ref[ref.length - 1], A = Math.atan2(bhl.e - o.e, bhl.n - o.n);
@@ -234,7 +235,7 @@ function geoTgtSeries(series, along, pl, lo, hi) {
   ts.forEach((t, k) => {
     const live = k === ts.length - 1, nx = ts[k + 1], a = Math.max(lo, t.md != null ? t.md : -Infinity), b = Math.min(hi, !live && nx.md != null ? nx.md : Infinity);
     if (!(b > a)) return;
-    const v0 = t.md != null ? vsAt(t.md) : 0, mds = span(a, b), vs = mds.map(md => vsAt(md) - v0), line = d => mds.map((md, i) => [md, WP.tgtTvd(t, vs[i]) + d]);
+    const mds = span(a, b), vs = mds.map(vsAt), line = d => mds.map((md, i) => [md, WP.tgtTvd(t, vs[i]) + d]);
     if (!live) { series.push({ name: t.name, tag: t.name, tgt: true, color: TGT_COL, dash: [3, 4], width: 1, noScale: true, noLegend: true, pts: line(0) }); return; }
     if (t.up != null && t.dn != null) {
       band = { top: line(-t.up), bot: line(t.dn) };
@@ -256,7 +257,7 @@ function renderTgt() {
   ts.forEach(t => { if (t.md === undefined) { const m = /target\s*#?\s*([\d,]+(?:\.\d+)?)/i.exec(t.name || ''), v = m ? parseFloat(m[1].replace(/,/g, '')) : NaN; t.md = v >= 500 ? v : null; } });   // lines added before the MD was read
   const pl = M.survey, az = pl && pl.length > 1 ? WP.norm360(Math.atan2(pl[pl.length - 1].e - pl[0].e, pl[pl.length - 1].n - pl[0].n) * 180 / Math.PI) : null;
   $('#geoTgtList').innerHTML = (ts.length && az != null ? `<div class="mut" style="font-size:12px;margin-top:6px">VS measured toward plan TD, azimuth ${fmt(az, 1)}°</div>` : '') + (ts.length ? `<div style="display:grid;grid-template-columns:auto 1fr auto;gap:4px 10px;align-items:center;margin-top:8px;font-size:14px">` + ts.map((t, i) =>
-    `<input type="checkbox" data-tgo="${i}"${t.on !== false ? ' checked' : ''} title="Show on the TVD vs MD chart"><span><b>${esc(t.name)}</b> <span class="mut">${t.md != null ? `TVD ${ft(t.tvd0)} at MD ${ft(t.md)}${t.vs0 ? ` + ${ft(t.vs0)} ft VS` : ''}` : `TVD ${ft(t.tvd0)} at VS ${ft(t.vs0)}`} · dip ${t.dip}° (${(Math.tan((90 - t.dip) * Math.PI / 180) * 100).toFixed(2)} ft per 100 ft ${t.dip < 90 ? 'down' : t.dip > 90 ? 'up' : 'flat'})${t.up != null ? ` · window +${ft(t.up)}/−${ft(t.dn)}` : ''}</span></span><button class="small ghost" data-tgx="${i}" title="Remove this target line">×</button>`).join('') + '</div>' : '');
+    `<input type="checkbox" data-tgo="${i}"${t.on !== false ? ' checked' : ''} title="Show on the TVD vs MD chart"><span><b>${esc(t.name)}</b> <span class="mut">TVD ${ft(t.tvd0)} at VS ${ft(t.vs0)}${t.md != null ? ` · issued at MD ${ft(t.md)}` : ''} · dip ${t.dip}° (${(Math.tan((90 - t.dip) * Math.PI / 180) * 100).toFixed(2)} ft per 100 ft ${t.dip < 90 ? 'down' : t.dip > 90 ? 'up' : 'flat'})${t.up != null ? ` · window +${ft(t.up)}/−${ft(t.dn)}` : ''}</span></span><button class="small ghost" data-tgx="${i}" title="Remove this target line">×</button>`).join('') + '</div>' : '');
 }
 /* In-zone share in the KPI row (Geosteering tab): same numbers as the line in the TVD chart title. */
 function geoZoneKpi() {
