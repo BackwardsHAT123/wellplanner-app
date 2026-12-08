@@ -1429,7 +1429,44 @@
       rows.map(r => [f(r.md, 1), f(r.tvd, 2), f(r.vs, 1), q(r.name), f(r.ttvd, 2), f(r.above, 2), f(r.up, 1), f(r.dn, 1), r.inWin == null ? '' : r.inWin ? 'yes' : 'no', r.src].join(',')).join('\n') + '\n';
   }
 
-  const api = { parseTgtLines, tgtTvd, tgtOrder, tgtAzimuth, tgtDistance, tgtDistanceCsv, hAlong, hAtMd, seisFit, seisPy, parseTopsText, tdPrep, tdRun, torqueDrag, maxSlideWob, TD_OPS, resolveTops, actualCsv, compactJson, colorAt, inZone, projectAhead, rejoinPlan, parseLAS, parseLogCSV, packLogCurve, logDepth, logRange, logSeries, ringFootage, formationMds, topTvdAt, toolFace, wallSectionRows, parseActualText, tvdCheck, surveyToSections, actualSurvey, planAtMd, planVsActual, ERR_PRESETS, errorModel, sigmaAlong, separationSF, D2R, R2D, norm360, radius, dirVec, buildStations, computeSurvey, geom, solve2D,
+  /* Frac stage table as pasted from a completion procedure: a header naming "Stage", "Perf n" and "Plug Depth" columns, then one
+   * row per stage (26,008' style depths; empty or blacked-out cells allowed). With tabs and a header the plug is read from its own
+   * column; otherwise the deepest value of a row is the plug (it is set below that stage's perfs). Returns
+   * { stages: [{ n, plug, perfs: [MD, shallow to deep] }] sorted by n, skipped: [lines] }. */
+  function parseStages(text) {
+    const clean = s => s.replace(/(\d),(?=\d{3}(\D|$))/g, '$1').replace(/['’′"]/g, '').replace(/\bft\b/gi, ' ');
+    const depth = s => /^\d+(\.\d+)?$/.test(s) && +s >= 500 ? +s : null;
+    const byN = new Map(), skipped = [];
+    let plugCol = -1;
+    String(text || '').split(/\r?\n/).forEach(raw => {
+      if (!raw.trim()) return;
+      if (/plug|perf|stage\s*(#|no)/i.test(raw) && !/\d{3}/.test(raw)) {       // header row
+        if (raw.includes('\t')) { const c = raw.split('\t').findIndex(x => /plug/i.test(x)); if (c >= 0) plugCol = c; }
+        return;
+      }
+      const tabbed = raw.includes('\t'), cells = tabbed ? raw.split('\t').map(x => clean(x).trim()) : clean(raw).trim().split(/[\s|;]+/);
+      const first = cells.findIndex(x => x !== ''), n = first >= 0 && /^\d{1,3}$/.test(cells[first]) ? +cells[first] : null;
+      const vals = cells.map((x, i) => ({ i, v: i > first ? depth(x) : null })).filter(x => x.v !== null);
+      if (!n || !vals.length) { skipped.push(raw.trim()); return; }
+      let plug = null, p = vals;
+      if (tabbed && plugCol >= 0) { const hit = vals.find(x => x.i === plugCol); if (hit) { plug = hit.v; p = vals.filter(x => x !== hit); } }
+      else if (vals.length > 1) { const hit = vals.reduce((a, b) => b.v > a.v ? b : a); plug = hit.v; p = vals.filter(x => x !== hit); }
+      byN.set(n, { n, plug, perfs: p.map(x => x.v).sort((a, b) => a - b) });
+    });
+    return { stages: [...byN.values()].sort((a, b) => a.n - b.n), skipped };
+  }
+  /* MD interval of each stage: bottom at its own plug (else its deepest perf), top at the next stage's plug (stage n + 1, set just
+   * above this one) when that lies above its perfs, else 5 ft above its shallowest perf. */
+  function stageIntervals(stages) {
+    const by = new Map(stages.map(s => [s.n, s]));
+    return stages.map(s => {
+      const bot = s.plug != null ? s.plug : s.perfs[s.perfs.length - 1], hiPerf = s.perfs.length ? s.perfs[0] : bot, nx = by.get(s.n + 1);
+      const top = nx && nx.plug != null && nx.plug < bot && nx.plug <= hiPerf ? nx.plug : hiPerf - 5;
+      return { n: s.n, top, bot, plug: s.plug, perfs: s.perfs };
+    });
+  }
+
+  const api = { parseStages, stageIntervals, parseTgtLines, tgtTvd, tgtOrder, tgtAzimuth, tgtDistance, tgtDistanceCsv, hAlong, hAtMd, seisFit, seisPy, parseTopsText, tdPrep, tdRun, torqueDrag, maxSlideWob, TD_OPS, resolveTops, actualCsv, compactJson, colorAt, inZone, projectAhead, rejoinPlan, parseLAS, parseLogCSV, packLogCurve, logDepth, logRange, logSeries, ringFootage, formationMds, topTvdAt, toolFace, wallSectionRows, parseActualText, tvdCheck, surveyToSections, actualSurvey, planAtMd, planVsActual, ERR_PRESETS, errorModel, sigmaAlong, separationSF, D2R, R2D, norm360, radius, dirVec, buildStations, computeSurvey, geom, solve2D,
     plssName, ptRingDist, sectionsNear, insetRing, ptInRing, pathFootage,
     planFromTargets, lateralSections, offsetGround, lastAtSection, parseSurveyText, separation, ptSegDist, padSlot, padSlots, spaceLaterals,
     CRS, FT_PER_M, toGrid, toLatLon, convergence, parsePair };

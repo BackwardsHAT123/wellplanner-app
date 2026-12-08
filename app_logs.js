@@ -103,7 +103,7 @@ function openScaleEditor(idx) {
     <div style="display:flex;gap:10px;align-items:center;margin-top:10px;font-size:14px"><span>Line colour</span><input type="color" id="scCol" style="width:44px;height:30px;padding:0"><button class="small" id="scColDef">Use default</button></div>
     <div class="toolbar" style="margin-top:12px"><span class="grow"></span><button id="scCancel">Cancel</button><button class="primary" id="scDone">Done</button></div></div>`;
   document.body.appendChild(ov);
-  const $e = q => ov.querySelector(q), live = () => { touchLogs(state); autosave(); renderLogs(); drawGeo(); };
+  const $e = q => ov.querySelector(q), live = () => { touchLogs(state); autosave(); renderLogs(); drawGeo(); renderProfile(); };
   $e('#scMin').value = sc.min != null ? sc.min : ''; $e('#scMax').value = sc.max != null ? sc.max : ''; $e('#scLog').checked = !!sc.log; $e('#scRev').checked = !!sc.rev;
   const curCol = () => { const c = logColor(cv, idx); return /^#[0-9a-f]{6}$/i.test(c) ? c : '#' + (c.match(/\d+/g) || [128, 128, 128]).slice(0, 3).map(x => (+x).toString(16).padStart(2, '0')).join(''); };
   $e('#scCol').value = curCol();
@@ -131,7 +131,7 @@ function openFillEditor(idx) {
     <div class="toolbar" style="margin-top:12px"><button class="small" id="feAdd">Add marker</button><button class="small" id="feReset">Reset to default</button><span class="grow"></span><button id="feCancel">Cancel</button><button class="primary" id="feDone">Done</button></div></div>`;
   document.body.appendChild(ov);
   const $e = q => ov.querySelector(q), span = () => { const a = f.stops[0].v, b = f.stops[f.stops.length - 1].v, p = (b - a) * 0.12 || 5; return [a - p, b + p]; };
-  const live = () => { touchLogs(state); autosave(); renderLogs(); drawGeo(); };
+  const live = () => { touchLogs(state); autosave(); renderLogs(); drawGeo(); renderProfile(); };
   function bar() {
     const [lo, hi] = span(); $e('#feBar').style.background = fillCss(f, 0, lo, hi);
     $e('#feMarks').innerHTML = f.stops.map(s => `<div title="${s.v}" style="position:absolute;left:${(s.v - lo) / (hi - lo) * 100}%;top:0;transform:translateX(-50%);width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:10px solid ${s.c};filter:drop-shadow(0 0 1px #000)"></div><div style="position:absolute;left:${(s.v - lo) / (hi - lo) * 100}%;top:0;transform:translateX(-50%);font-size:14px;color:var(--muted);padding-top:9px">${s.v}</div>`).join('');

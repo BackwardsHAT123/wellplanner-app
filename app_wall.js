@@ -550,6 +550,7 @@ function drawAll() {
   if (!M.survey) return;
   draw2D('plan'); draw2D('sec'); draw3D(); drawDls(); drawSep(); drawActual(); drawWall();
   if (typeof drawTD === 'function') drawTD();
+  if (typeof renderProfile === 'function') renderProfile();
 }
 
 
