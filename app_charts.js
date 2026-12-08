@@ -189,6 +189,12 @@ function computeActual() {
   ACT.dev = WP.planVsActual(ACT.rows, M.survey); ACT.hov = null;
   ACT.tvdChk = WP.tvdCheck(a.rows, ACT.rows, 1);     // filed TVDs (pasted with a TVD column) against ours
 }
+/* Alerts from the actual survey for the alerts chip (showBanner): the filed TVD check when ours and the filed TVD part. */
+function actualWarns() {
+  const c = ACT.tvdChk; if (!c || !c.first) return [];
+  return [`Actual survey: from MD ${fmt(c.first.md, 0)} our TVD is ${fmt(Math.abs(c.first.diff), 2)} ft ${c.first.diff > 0 ? 'deeper' : 'shallower'} than the filed TVD` +
+    (c.good ? ` (it agreed at MD ${fmt(c.good.md, 0)})` : '') + '. A station in that stretch is probably missing, mistyped or revised: see Plan vs actual.'];
+}
 function drawApDist() {
   if (!ACT.dev) return;
   lineChart('cvApDist', {

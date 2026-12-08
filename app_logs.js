@@ -548,7 +548,8 @@ function renderActual() {
   $('#actMsg').dataset.keep = '';
   const st = (k, v, u, cls, note, mark) => `<div class="stat ${cls || ''}"${mark ? ` data-mark="${mark}" title="Hover to point it out on the plan view and 3D"` : ''}><div class="k">${k}</div><div class="v"><span class="num">${v}</span>${u ? ` <small>${u}</small>` : ''}</div>${note ? `<div class="n" title="${note}">${note}</div>` : ''}</div>`;
   $('#actStats').innerHTML =
-    st('Last actual MD / TVD', `<span class="vbig">${fmt(last.md, 0)}</span> / ${fmt(last.tvd, 0)}`, 'ft') +
+    st('Last actual MD / TVD', `<span class="vbig">${fmt(last.md, 0)}</span> / ${fmt(last.tvd, 0)}`, 'ft', ACT.tvdChk && ACT.tvdChk.first ? 'bad' : '',
+      !ACT.tvdChk ? '' : ACT.tvdChk.first ? `filed TVD off ${fmt(Math.abs(ACT.tvdChk.max.diff), 1)} ft from MD ${fmt(ACT.tvdChk.first.md, 0)}` : `filed TVD ✓ within ${fmt(Math.max(Math.abs(ACT.tvdChk.max.diff), 0.01), 2)} ft`) +
     st('Δ to plan at last station', fmt(ld.dist, 1), 'ft', ld.dist > 50 ? 'bad' : '') +
     st('Right / high of plan', `${fmt(ld.right, 1)} / ${fmt(ld.high, 1)}`, 'ft', '', 'left and low are negative') +
     st('Largest distance', fmt(mx.dist, 1), 'ft', '', `at MD ${fmt(mx.md, 0)}`) +

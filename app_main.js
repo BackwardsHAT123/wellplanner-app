@@ -397,6 +397,8 @@ $('#panel-tops').addEventListener('paste', e => {
 
 /* ================= calculation ================= */
 function showBanner(err, notes, warns) {
+  showBanner.last = [err, notes, warns];          // renderViews shows it again once the actual survey's checks are known
+  warns = (warns || []).concat(typeof actualWarns === 'function' ? actualWarns() : []);
   let h = '';
   if (err) h += `<div class="msg err"><b>Can’t build this plan.</b> ${esc(err)} Plots and tables are cleared until the plan builds.</div>`;
   $('#banner').innerHTML = h;                    // only a plan that fails to build takes the banner
@@ -622,7 +624,8 @@ function renderViews() {
   if (typeof foldCounts === 'function') foldCounts();
   renderSurveySoon(); renderSections(); renderOffsetResults(); updateOffStats(); renderWellBar(); renderPad();
   drawAll();
-  computeActual(); renderRef(); renderSto(); renderActual(); renderGeo(); if (typeof renderTDSoon === 'function') renderTDSoon();
+  computeActual(); if (showBanner.last) showBanner(...showBanner.last);
+  renderRef(); renderSto(); renderActual(); renderGeo(); if (typeof renderTDSoon === 'function') renderTDSoon();
   if (SEC.on || STO.on || WALL.on || ACT.rows) { updateSecInfo(); clearTimeout(SEC.timer); SEC.timer = setTimeout(ensureSections, 350); }
 }
 
