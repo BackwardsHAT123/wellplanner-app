@@ -82,6 +82,8 @@ function lineChart(canvasId, o) {
       if (s.noLegend) return;
       const r = (s.axis || 'left') === 'right' ? R : L;
       let best = s.pts[0]; if (!best) return;
+      const x0 = s.pts[0][0], x1 = s.pts[s.pts.length - 1][0];
+      if (o.cursor < Math.min(x0, x1) - 1 || o.cursor > Math.max(x0, x1) + 1) return;   // no marker for a series that does not reach the cursor (projection ahead of the bit)
       s.pts.forEach(p => { if (Math.abs(p[0] - o.cursor) < Math.abs(best[0] - o.cursor)) best = p; });   // point nearest the cursor
       g.fillStyle = s.color; g.beginPath(); g.arc(cx, Yf(r, best[1]), 3.5, 0, 7); g.fill();
       if (o.dropLines) {                       // dashed line out to the Y axis with the value at each end
@@ -96,6 +98,10 @@ function lineChart(canvasId, o) {
   if (o.cursorTop && o.cursor != null && o.cursor >= xlo && o.cursor <= xhi) {      // MD of the marker, above the plot
     const tx = 'MD ' + fmt(o.cursor, 1) + ' ft', tw = g.measureText(tx).width + 12, cx = Math.min(Math.max(X(o.cursor), m.l + tw / 2), m.l + iw - tw / 2);
     g.fillStyle = css('--ink'); g.fillRect(cx - tw / 2, 3, tw, 17); g.fillStyle = css('--bg'); g.textAlign = 'center'; g.fillText(tx, cx, 15);
+  }
+  if (o.dropLines && !o.hideX && !o.cursorTop && o.cursor != null && o.cursor >= xlo && o.cursor <= xhi) {   // MD where the drop line meets the X axis, over the tick labels
+    const tx = 'MD ' + fmt(o.cursor, 1) + ' ft', tw = g.measureText(tx).width + 12, cx = Math.min(Math.max(X(o.cursor), m.l + tw / 2), m.l + iw - tw / 2);
+    g.fillStyle = css('--ink'); g.fillRect(cx - tw / 2, m.t + ih + 2, tw, 17); g.fillStyle = css('--bg'); g.textAlign = 'center'; g.fillText(tx, cx, m.t + ih + 14);
   }
   // legend
   if (o.axisLabels) {                          // curve names beside the Y axes, rotated 90 degrees left
