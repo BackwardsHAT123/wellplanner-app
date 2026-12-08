@@ -827,23 +827,57 @@
   function parseActualText(text) {
     const lines = String(text || '').split(/\r?\n/);
     const split = l => (/\t/.test(l) ? l.replace(/(\d),(?=\d{3}(\D|$))/g, '$1').trim().split(/\t/) : /[,;]/.test(l) ? l.trim().split(/[,;]/) : l.trim().split(/\s+/)).map(x => x.trim().replace(/^"|"$/g, '')).filter(x => x !== '');
-    let col = null, byHeader = false;
+    let col = null, byHeader = false, tv = -1;
     for (const l of lines) {
-      const t = split(l); if (t.length < 3 || t.some(x => isFinite(+x))) continue;
-      const f = (re) => t.findIndex(x => re.test(x.replace(/[^a-z]/gi, '').toLowerCase()));
+      // units in brackets are dropped, also when space-separated text splits them into a word of their own ("Depth (usft)")
+      const t = split(l).filter(x => !/^[([].*[)\]]$/.test(x)); if (t.length < 3 || t.some(x => isFinite(+x))) continue;
+      const f = (re) => t.findIndex(x => re.test(x.replace(/[([].*?[)\]]/g, '').replace(/[^a-z]/gi, '').toLowerCase()));
       const m = f(/^(md|measureddepth|measured|mdft|depth)$/), i = f(/^(inc|incl|inclination|incdeg|inclinationdeg)$/), a = f(/^(azi|azim|azimuth|azideg|azimuthdeg)$/);
-      if (m >= 0 && i >= 0 && a >= 0) { col = [m, i, a]; byHeader = true; break; }
+      if (m >= 0 && i >= 0 && a >= 0) { col = [m, i, a]; tv = f(/^(tvd|tvdft|tvdusft|truevertdepth|trueverticaldepth)$/); byHeader = true; break; }
     }
     col = col || [0, 1, 2];
     const rows = []; let skipped = 0;
     lines.forEach(l => {
       if (!l.trim()) return;
       const t = split(l), v = col.map(c => parseFloat(t[c]));
-      if (t.length > Math.max(...col) && v.every(isFinite) && v[1] >= 0 && v[1] <= 180) rows.push({ md: v[0], inc: v[1], azi: norm360(v[2]) }); else skipped++;
+      if (t.length > Math.max(...col) && v.every(isFinite) && v[1] >= 0 && v[1] <= 180) {
+        const r = { md: v[0], inc: v[1], azi: norm360(v[2]) }, z = tv >= 0 ? parseFloat(t[tv]) : NaN;
+        if (isFinite(z)) r.tvd = z;              // TVD as filed by the survey company, kept to check ours against (tvdCheck)
+        if (!byHeader) Object.defineProperty(r, '_t', { value: t });   // raw words, for guessing the TVD column below
+        rows.push(r);
+      } else skipped++;
     });
     rows.sort((x, y) => x.md - y.md);
     const out = rows.filter((r, k) => k === 0 || r.md - rows[k - 1].md > 1e-6);
-    return { rows: out, skipped: byHeader ? Math.max(0, skipped - 1) : skipped, dropped: rows.length - out.length, byHeader };
+    // No header: the 4th column is nearly always TVD, but some companies put DLS there and TVD 5th. Take the first of the two
+    // whose values look like TVD: never below MD, and between most neighbouring stations rising as the inclinations say.
+    if (!byHeader && out.length) {
+      const sv = out.length > 1 ? computeSurvey(out, { n0: 0, e0: 0, kb: 0, vsAzi: 0 }) : null;
+      for (const c of [3, 4]) {
+        const z = out.map(r => parseFloat(r._t[c]));
+        if (!z.every((x, k) => isFinite(x) && x >= -1 && x <= out[k].md + 1 && (out[k].md < 300 || x > 0.2 * out[k].md))) continue;
+        if (sv) { let ok = 0; for (let k = 1; k < out.length; k++) if (Math.abs((z[k] - z[k - 1]) - (sv[k].tvd - sv[k - 1].tvd)) <= 0.5 + 0.01 * (out[k].md - out[k - 1].md)) ok++;
+          if (ok < 0.8 * (out.length - 1)) continue; }
+        out.forEach((r, k) => { r.tvd = z[k]; }); tv = c; break;
+      }
+    }
+    return { rows: out, skipped: byHeader ? Math.max(0, skipped - 1) : skipped, dropped: rows.length - out.length, byHeader, hasTvd: tv >= 0 };
+  }
+
+  /* Compares the TVD filed with a survey (rows[i].tvd, where given) with our own minimum-curvature TVD (sv[i].tvd, same order).
+   * An offset that appears between two stations means a station above is missing, mistyped or has since been revised.
+   * Returns null when no station has a filed TVD, else {n, max, first, good}: max = largest difference; first = first station
+   * off by more than tol ft (null if none); good = deepest station above first that agreed within tol / 5 ft. diff = ours - filed. */
+  function tvdCheck(rows, sv, tol) {
+    tol = tol > 0 ? tol : 1;
+    let n = 0, max = null, first = null, good = null;
+    rows.forEach((r, i) => {
+      if (typeof r.tvd !== 'number' || !isFinite(r.tvd) || !sv[i]) return;
+      const d = { md: r.md, diff: sv[i].tvd - r.tvd }; n++;
+      if (!max || Math.abs(d.diff) > Math.abs(max.diff)) max = d;
+      if (!first) { if (Math.abs(d.diff) > tol) first = d; else if (Math.abs(d.diff) <= tol / 5) good = d; }
+    });
+    return n ? { n, max, first, good: first ? good : null } : null;
   }
 
   /* Fits manual sections (holds, and constant-DLS curves to a target inc/azi) to a planned survey such as a COMPASS export, so a
@@ -1361,7 +1395,7 @@
   /* TVD of a target line at a vertical section. */
   function tgtTvd(t, vs) { return t.tvd0 + (vs - (t.vs0 || 0)) * Math.tan((90 - t.dip) * D2R); }
 
-  const api = { parseTgtLines, tgtTvd, hAlong, hAtMd, seisFit, seisPy, parseTopsText, tdPrep, tdRun, torqueDrag, maxSlideWob, TD_OPS, resolveTops, actualCsv, compactJson, colorAt, inZone, projectAhead, rejoinPlan, parseLAS, parseLogCSV, packLogCurve, logDepth, logRange, logSeries, ringFootage, formationMds, topTvdAt, toolFace, wallSectionRows, parseActualText, surveyToSections, actualSurvey, planAtMd, planVsActual, ERR_PRESETS, errorModel, sigmaAlong, separationSF, D2R, R2D, norm360, radius, dirVec, buildStations, computeSurvey, geom, solve2D,
+  const api = { parseTgtLines, tgtTvd, hAlong, hAtMd, seisFit, seisPy, parseTopsText, tdPrep, tdRun, torqueDrag, maxSlideWob, TD_OPS, resolveTops, actualCsv, compactJson, colorAt, inZone, projectAhead, rejoinPlan, parseLAS, parseLogCSV, packLogCurve, logDepth, logRange, logSeries, ringFootage, formationMds, topTvdAt, toolFace, wallSectionRows, parseActualText, tvdCheck, surveyToSections, actualSurvey, planAtMd, planVsActual, ERR_PRESETS, errorModel, sigmaAlong, separationSF, D2R, R2D, norm360, radius, dirVec, buildStations, computeSurvey, geom, solve2D,
     plssName, ptRingDist, sectionsNear, insetRing, ptInRing, pathFootage,
     planFromTargets, lateralSections, offsetGround, lastAtSection, parseSurveyText, separation, ptSegDist, padSlot, padSlots, spaceLaterals,
     CRS, FT_PER_M, toGrid, toLatLon, convergence, parsePair };

@@ -639,7 +639,7 @@ td.bad{color:var(--warn);font-weight:700}
         <button id="bActClear" class="ghost">Remove actual survey</button>
         <button id="bActCsv" class="small">Export actual vs plan CSV</button><button id="bActSum" class="small">Export summary</button>
       </div>
-      <div class="hint help" style="margin:0 0 4px">Importing or pasting a survey here replaces the whole actual survey, so use it to refresh after the crew has drilled a lot. For a few new points paste them in the box below.</div>
+      <div class="hint help" style="margin:0 0 4px">Importing or pasting a survey here replaces the whole actual survey, so use it to refresh after the crew has drilled a lot. For a few new points paste them in the box below. If the pasted text keeps the survey company’s TVD column (named in a header line, or without one the 4th column, or the 5th when the 4th is DLS), the page checks our TVDs against theirs and says where they part.</div>
       <div id="actPasteBox" hidden>
         <textarea id="actPaste" rows="6" placeholder="MD, Inc, Azi  (one station per line; a header line naming the columns is fine)"></textarea>
         <div class="toolbar" style="margin-top:6px"><button id="bActUse" class="small">Use pasted survey</button><button id="bActPasteCancel" class="small">Cancel</button></div>
@@ -648,7 +648,7 @@ td.bad{color:var(--warn);font-weight:700}
         <label class="f">Add new stations: paste them one per line as MD, Inc, Azi<textarea id="actAddPaste" rows="3" placeholder="12080, 90.2, 181.4&#10;12170, 90.5, 181.9"></textarea></label>
         <div class="toolbar" style="margin-top:6px"><button id="bActAddPaste" class="small">Add pasted stations</button></div>
         <div id="actAddMsg" class="hint" style="margin-top:4px"></div>
-        <div class="hint help" style="margin-top:2px">A station at an MD that is already in the survey replaces it, so pasting a few rows that overlap is safe.</div>
+        <div class="hint help" style="margin-top:2px">A station at an MD that is already in the survey replaces it, so pasting a few rows that overlap is safe. Extra columns are fine when the header line comes with them: MD (or Depth), Inc and Azi are picked by name, and a TVD column is kept for the filed TVD check. Without a header, MD, Inc, Azi must come first and the 4th column (or the 5th, if the 4th is DLS) is used as TVD when its numbers behave like TVD.</div>
       </div>
       <div id="actOpts" class="g2 actopts" style="margin-top:8px">
         <label class="f">This survey is<select id="actKind"><option value="drilled">As drilled (actual)</option><option value="plan">Another plan (for example from COMPASS)</option></select></label>
@@ -866,9 +866,10 @@ td.bad{color:var(--warn);font-weight:700}
   </div>
 
   <div class="pane" id="pane-actual">
-    <div class="card help pagehelp"><h3>About the Plan vs actual page</h3><ul><li><b>First KPI row</b>: the drilled survey: last station MD / TVD, distance to the plan there, how far right and high of the plan it is (left and low are negative), the largest distance so far, and the largest dogleg between survey stations (red above the DLS alarm set in Design).</li><li><b>Second KPI row</b>: the projection ahead of the last station at its build and turn rates (length set under Projection to the bit in the Actual survey panel): projected inclination / azimuth, distance to plan, and the DLS and toolface needed to rejoin the plan and the heading you would arrive with.</li><li><b>Plan view</b> and <b>3D</b>: the plan and the actual path together. <b>Actual minus plan</b>: distance, right / left and high / low against actual MD. The table lists every station.</li><li>Import, paste or add stations in the <b>Actual survey</b> panel on the left.</li></ul><div class="mut">Click ? again to hide these notes. Inputs are in the icons down the left side.</div></div>
+    <div class="card help pagehelp"><h3>About the Plan vs actual page</h3><ul><li><b>First KPI row</b>: the drilled survey: last station MD / TVD, distance to the plan there, how far right and high of the plan it is (left and low are negative), the largest distance so far, and the largest dogleg between survey stations (red above the DLS alarm set in Design).</li><li><b>Second KPI row</b>: the projection ahead of the last station at its build and turn rates (length set under Projection to the bit in the Actual survey panel): projected inclination / azimuth, distance to plan, and the DLS and toolface needed to rejoin the plan and the heading you would arrive with.</li><li><b>Plan view</b> and <b>3D</b>: the plan and the actual path together. <b>Actual minus plan</b>: distance, right / left and high / low against actual MD. The table lists every station.</li><li><b>Filed TVD check</b>: when the survey was pasted with its TVD column, the box above the plots compares our minimum-curvature TVD with the filed one and names the stations where they part (usually a missing, mistyped or revised station). The table then shows both TVDs.</li><li>Import, paste or add stations in the <b>Actual survey</b> panel on the left.</li></ul><div class="mut">Click ? again to hide these notes. Inputs are in the icons down the left side.</div></div>
     <div class="empty" id="actEmpty">No survey to compare yet. Open <b>Actual survey</b> in the left menu to import, paste or add stations.</div>
     <div id="actBody">
+      <div id="actTvdChk"></div>
       <div class="plots">
         <div class="plot"><h4>Plan view <span>plan vs actual · drag pan · wheel zoom · double-click reset</span></h4><canvas id="cvApPlan"></canvas></div>
         <div class="plot"><h4>3D <span>drag rotate · Shift or right-drag pans · wheel zooms at the pointer · double-click reset</span><span class="grow"></span><button class="small" id="b3dPan" title="Make a plain drag pan the view instead of rotating it">Pan</button></h4><canvas id="cvAp3d"></canvas></div>
@@ -928,20 +929,20 @@ td.bad{color:var(--warn);font-weight:700}
 
 <div id="wallPrint"></div>
 <!-- ?v=dev is replaced with a hash of the code by tools/publish_public.sh, so browsers never mix cached old and new files -->
-<script src="core.js?v=1542f9ee22"></script>
+<script src="core.js?v=306270405c"></script>
 <script src="assets/wall_logo.js"></script>
-<script src="app_main.js?v=1542f9ee22"></script>
-<script src="app_uncertainty.js?v=1542f9ee22"></script>
-<script src="app_3d.js?v=1542f9ee22"></script>
-<script src="app_charts.js?v=1542f9ee22"></script>
-<script src="app_logs.js?v=1542f9ee22"></script>
-<script src="app_seismic.js?v=1542f9ee22"></script>
-<script src="app_wall.js?v=1542f9ee22"></script>
-<script src="app_versions.js?v=1542f9ee22"></script>
-<script src="app_td.js?v=1542f9ee22"></script>
-<script src="app_project.js?v=1542f9ee22"></script>
-<script src="app_layout.js?v=1542f9ee22"></script>
-<script src="app_library.js?v=1542f9ee22"></script>
-<script src="app_sync.js?v=1542f9ee22"></script>
+<script src="app_main.js?v=306270405c"></script>
+<script src="app_uncertainty.js?v=306270405c"></script>
+<script src="app_3d.js?v=306270405c"></script>
+<script src="app_charts.js?v=306270405c"></script>
+<script src="app_logs.js?v=306270405c"></script>
+<script src="app_seismic.js?v=306270405c"></script>
+<script src="app_wall.js?v=306270405c"></script>
+<script src="app_versions.js?v=306270405c"></script>
+<script src="app_td.js?v=306270405c"></script>
+<script src="app_project.js?v=306270405c"></script>
+<script src="app_layout.js?v=306270405c"></script>
+<script src="app_library.js?v=306270405c"></script>
+<script src="app_sync.js?v=306270405c"></script>
 </body>
 </html>

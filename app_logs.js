@@ -565,15 +565,30 @@ function renderActual() {
         st('Arrives heading', `${fmt(rj.inc, 1)}° / ${fmt(rj.azi, 1)}°`, '', '', `plan ${fmt(rj.plan.inc, 1)}° / ${fmt(rj.plan.azi, 1)}°`));
   }
   $('#actAhead').innerHTML = ah;
-  let h = '<thead><tr><th>MD (ft)</th><th>Inc (°)</th><th>Azi (°, grid)</th><th>TVD (ft)</th><th>VS (ft)</th><th>Distance to plan (ft)</th><th>Right + / left − (ft)</th><th>High + / low − (ft)</th><th>Plan MD at closest (ft)</th></tr></thead><tbody>';
+  renderTvdCheck(a);
+  const fz = !!ACT.tvdChk;                   // filed TVD columns only when the survey brought some
+  let h = '<thead><tr><th>MD (ft)</th><th>Inc (°)</th><th>Azi (°, grid)</th><th>TVD (ft)</th>' + (fz ? '<th>Filed TVD (ft)</th><th>Ours − filed (ft)</th>' : '') + '<th>VS (ft)</th><th>Distance to plan (ft)</th><th>Right + / left − (ft)</th><th>High + / low − (ft)</th><th>Plan MD at closest (ft)</th></tr></thead><tbody>';
   let nextMd = -Infinity;
   r.forEach((q, i) => {
     if (!(q.md >= nextMd || i === r.length - 1 || i === 0)) return; nextMd = Math.floor(q.md / 100) * 100 + 100;
-    const d = dv[i];
-    h += `<tr><td>${fmt(q.md, 0)}</td><td>${fmt(q.inc, 2)}</td><td>${fmt(q.azi, 2)}</td><td>${fmt(q.tvd, 1)}</td><td>${fmt(q.vs, 1)}</td><td>${fmt(d.dist, 1)}</td><td>${fmt(d.right, 1)}</td><td>${fmt(d.high, 1)}</td><td>${fmt(d.planMd, 0)}</td></tr>`;
+    const d = dv[i], ft = a.rows[i] && a.rows[i].tvd, hf = typeof ft === 'number';
+    const fc = fz ? `<td>${hf ? fmt(ft, 2) : ''}</td><td${hf && Math.abs(q.tvd - ft) > 1 ? ' class="bad"' : ''}>${hf ? fmt(q.tvd - ft, 2) : ''}</td>` : '';
+    h += `<tr><td>${fmt(q.md, 0)}</td><td>${fmt(q.inc, 2)}</td><td>${fmt(q.azi, 2)}</td><td>${fmt(q.tvd, hf ? 2 : 1)}</td>${fc}<td>${fmt(q.vs, 1)}</td><td>${fmt(d.dist, 1)}</td><td>${fmt(d.right, 1)}</td><td>${fmt(d.high, 1)}</td><td>${fmt(d.planMd, 0)}</td></tr>`;
   });
   $('#actTbl').innerHTML = h + '</tbody>';
   drawActual();
+}
+/* Filed TVD check above the Plan vs actual plots: says whether our minimum-curvature TVDs match the TVDs pasted with the survey
+ * and, if not, between which stations they part (a station above there is missing, mistyped or revised). */
+function renderTvdCheck(a) {
+  const c = ACT.tvdChk, el = $('#actTvdChk');
+  if (!c) { el.innerHTML = ''; return; }
+  const n = `${c.n} station${c.n === 1 ? '' : 's'}`;
+  if (!c.first) { el.innerHTML = `<div class="msg note">Filed TVD check: our TVDs agree with the filed TVDs within ${fmt(Math.max(Math.abs(c.max.diff), 0.01), 2)} ft at ${n}.</div>`; return; }
+  const where = c.good ? `between MD ${fmt(c.good.md, 0)} (agrees) and MD ${fmt(c.first.md, 0)}` : `somewhere above MD ${fmt(c.first.md, 0)}`;
+  el.innerHTML = `<div class="msg err"><b>Filed TVD check:</b> from MD ${fmt(c.first.md, 0)} our TVD is ${fmt(Math.abs(c.first.diff), 2)} ft ${c.first.diff > 0 ? 'deeper' : 'shallower'} than the filed TVD ` +
+    `(largest ${fmt(Math.abs(c.max.diff), 2)} ft at MD ${fmt(c.max.md, 0)}, ${n} checked). The paths part ${where}: a station in that stretch is probably missing, mistyped or revised. ` +
+    `Compare those stations with the survey company’s table, or paste their whole survey again with <b>Paste survey</b> (keep the TVD column).</div>`;
 }
 function actualMsg(t) { const m = $('#actMsg'); m.textContent = t; m.dataset.keep = '1'; }
 function loadActualText(text, src) {
@@ -593,7 +608,7 @@ function mergeActual(rows) {
   const key = md => Math.round(md * 100), map = new Map(a.rows.map(r => [key(r.md), r]));
   const lastMd = a.rows.length ? a.rows[a.rows.length - 1].md : -Infinity;
   let added = 0, replaced = 0, inserted = 0;
-  rows.forEach(r => { const k = key(r.md); if (map.has(k)) replaced++; else { added++; if (r.md < lastMd) inserted++; } map.set(k, { md: r.md, inc: r.inc, azi: WP.norm360(r.azi) }); });
+  rows.forEach(r => { const k = key(r.md); if (map.has(k)) replaced++; else { added++; if (r.md < lastMd) inserted++; } map.set(k, Object.assign({ md: r.md, inc: r.inc, azi: WP.norm360(r.azi) }, r.tvd !== undefined ? { tvd: r.tvd } : {})); });
   a.rows = [...map.values()].sort((x, y) => x.md - y.md);
   recalc();
   const L = a.rows[a.rows.length - 1];

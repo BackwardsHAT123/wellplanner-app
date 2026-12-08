@@ -177,7 +177,7 @@ function setActMark(key) {
 $('#kpis').addEventListener('mouseover', e => { const b = e.target.closest('.stat[data-mark]'); if (b && (!ACT.mark || ACT.markKey !== b.dataset.mark)) { ACT.markKey = b.dataset.mark; setActMark(b.dataset.mark); } });
 $('#kpis').addEventListener('mouseout', e => { const b = e.target.closest('.stat[data-mark]'); if (b && !b.contains(e.relatedTarget)) { ACT.markKey = null; setActMark(null); } });
 function computeActual() {
-  ACT.rows = ACT.dev = null; ACT.tieHow = ''; ACT.conv = 0; ACT.mark = null; ACT.marks = null;
+  ACT.rows = ACT.dev = ACT.tvdChk = null; ACT.tieHow = ''; ACT.conv = 0; ACT.mark = null; ACT.marks = null;
   const a = state.actual; if (!a || !a.rows || a.rows.length < 2 || !M.survey) return;
   if (a.trueNorth && isLL()) { const ll = WP.toLatLon(state.surface.n, state.surface.e, state.crs); ACT.conv = WP.convergence(ll.lat, ll.lon, state.crs); }
   const st = a.rows.map(r => ({ md: r.md, inc: r.inc, azi: WP.norm360(r.azi - ACT.conv) })), first = st[0].md, mode = a.tie || 'auto';
@@ -187,6 +187,7 @@ function computeActual() {
   else ACT.tieHow = 'starts at the surface';
   ACT.rows = WP.actualSurvey(st, { n0: state.surface.n, e0: state.surface.e, kb: state.kb, vsAzi: M.vsAzi, tie });
   ACT.dev = WP.planVsActual(ACT.rows, M.survey); ACT.hov = null;
+  ACT.tvdChk = WP.tvdCheck(a.rows, ACT.rows, 1);     // filed TVDs (pasted with a TVD column) against ours
 }
 function drawApDist() {
   if (!ACT.dev) return;
