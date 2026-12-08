@@ -1,6 +1,6 @@
 'use strict';
 /* Owns: PROF, renderProfile (the Profile tab: lateral side view with log tracks and frac stages). Uses: state, M, css, paneOn, autosave, topsEff (main); setupCanvas, niceStep (uncertainty); ACT, colorAt (charts); logGroup, defaultScale, logColor, geoAlong, geoLateralLo, openScaleEditor, openFillEditor (logs). File map and load order: CLAUDE.md "Architecture". */
-/* Saved with the well: state.profile = { vs (ft per inch), x: 'md'|'vs', tops, strip: 'above'|'below', tracks: [{ curve, side, h (px) }] }
+/* Saved with the well: state.profile = { vs (ft per inch), x: 'md'|'vs', tops, strip: 'above'|'below', tracks: [{ curve, more: [curve], side, h (px) }] }
  * and state.stages = [{ n, plug, perfs: [MD] }]. The view (across scale and position) is not saved. */
 const PROF = { key: null, hs: null, x0: null, yc: null, hov: null, g: null };   // hs null = fit the lateral, x0 / yc null = auto
 const PPI = 96, PROF_DEPTH_H = 24, PROF_STRIP_H = 34, PROF_GAP = 3, PROF_TR_H = 12;
@@ -15,7 +15,9 @@ function profDefTracks() {
   return [[0, 'below', 90], [1, 'above', 90], [3, 'above', 70]].map(([g, side, h]) => { const c = pick(g); return { curve: c ? c.name : '', side, h }; });
 }
 const profTracks = () => (state.profile && state.profile.tracks) || profDefTracks();
-function profSetTracks(fn) { const t = profTracks().map(x => Object.assign({}, x)); fn(t); profSet('tracks', t); }
+function profSetTracks(fn) { const t = profTracks().map(x => Object.assign({}, x, { more: (x.more || []).slice() })); fn(t); profSet('tracks', t); }
+/* The curve names of a track: the first, then any added to it. */
+const profNames = t => [t.curve].concat(t.more || []);
 /* The path drawn, with x for each station: MD, or the distance along the lateral's own line (landing to TD) from surface. In vertical
  * section it starts just above the landing, so a hook in the curve cannot fold the picture back on itself. */
 function profPath(cfg) {
@@ -52,7 +54,7 @@ function profBands(cfg) {
   const add = (side, h, o) => { const up = side === 'above', a = edge[side] + (up ? -PROF_GAP : PROF_GAP), b = a + (up ? -h : h); edge[side] = b; out.push(Object.assign({ top: Math.min(a, b), bot: Math.max(a, b), base: up ? a : b }, o)); };
   add(cfg.strip, PROF_STRIP_H, { strip: true });
   const tr = state.tracers || []; if (tr.length) add(cfg.strip, tr.length * PROF_TR_H, { tracers: tr });
-  profTracks().forEach((t, i) => { const c = profCurves().find(x => x.name === t.curve); if (c) add(t.side, t.h, { c, flip: i === 0 && logGroup(c.name) === 0 }); });   // gamma in track 1 is filled on its upper (right-hand) side
+  profTracks().forEach((t, i) => { const cs = profNames(t).map(n => profCurves().find(x => x.name === n)).filter(Boolean); if (cs.length) add(t.side, t.h, { cs, first: i === 0 }); });   // gamma in track 1 is filled on its upper (right-hand) side
   return { bands: out, above: -edge.above, below: edge.below };
 }
 function drawProfile() {
@@ -111,15 +113,19 @@ function drawProfile() {
     g.strokeStyle = grid; g.lineWidth = 1; ribbon(base, bd.top, bd.bot); g.stroke();
     if (bd.strip) { profStages(g, bd, along, ribbon, XM, YM, md0, md1, ink, muted); return; }
     if (bd.tracers) { profTracerRows(g, bd, along, ribbon, XM, YM, md0, md1); return; }
-    const c = bd.c, sc = profScale(c), col = logColor(c, profCurves().indexOf(c)), fill = c.fill && c.fill.on ? c.fill : null;
-    const pts = WP.logSeries(c, a, b, Math.max(400, Math.round(iw * 1.5))); if (pts.length < 2) return;
-    const H = bd.bot - bd.top;      // values rise up the page on both sides of the wellbore
-    const xy = pts.map(p => [XM(p[0]), YM(p[0]) + bd.bot - sc.f(p[1]) * H, p[1]]);
-    if (fill) { g.save(); g.globalAlpha = fill.alpha == null ? 0.85 : fill.alpha;
-      const from = bd.flip ? bd.top : bd.bot;
+    const H = bd.bot - bd.top;
+    const drawn = bd.cs.map(c => {
+      const sc = profScale(c), pts = WP.logSeries(c, a, b, Math.max(400, Math.round(iw * 1.5)));
+      return { c, pts, xy: pts.map(p => [XM(p[0]), YM(p[0]) + bd.bot - sc.f(p[1]) * H, p[1]]) };      // values rise up the page on both sides of the wellbore
+    }).filter(d => d.pts.length > 1);
+    drawn.forEach(({ c, pts, xy }) => {
+      const fill = c.fill && c.fill.on ? c.fill : null; if (!fill) return;
+      const from = bd.first && logGroup(c.name) === 0 ? bd.top : bd.bot;       // gamma in track 1 is filled on its upper (right-hand) side
+      g.save(); g.globalAlpha = fill.alpha == null ? 0.85 : fill.alpha;
       for (let i = 0; i + 1 < xy.length; i++) { const p = xy[i], q = xy[i + 1]; g.fillStyle = colorAt(fill.stops, (p[2] + q[2]) / 2); g.beginPath(); g.moveTo(p[0], YM(pts[i][0]) + from); g.lineTo(p[0], p[1]); g.lineTo(q[0] + 0.6, q[1]); g.lineTo(q[0] + 0.6, YM(pts[i + 1][0]) + from); g.fill(); }
-      g.restore(); }
-    g.strokeStyle = col; g.lineWidth = 1.2; g.beginPath(); xy.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.stroke();
+      g.restore();
+    });
+    drawn.forEach(({ c, xy }) => { g.strokeStyle = logColor(c, profCurves().indexOf(c)); g.lineWidth = 1.2; g.beginPath(); xy.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.stroke(); });
   });
   // the wellbore as a depth track: tick every 100 ft of MD, number every 1,000 (thinned when they would touch)
   if (base.length) {
@@ -138,11 +144,12 @@ function drawProfile() {
   if (PROF.hov != null && PROF.hov >= a && PROF.hov <= b) { const x = XM(PROF.hov); g.strokeStyle = css('--accent'); g.lineWidth = 1; g.beginPath(); g.moveTo(x, m.t); g.lineTo(x, m.t + ih); g.stroke(); }
   // track names and axis ranges just past the landing (or the left edge once past it), where the wellbore has flattened out
   if (base.length) B.bands.forEach(bd => {
-    const sc = bd.c && profScale(bd.c), tv = v => fmt(v, Math.abs(v) < 10 ? 1 : 0);
-    const tx = bd.strip ? 'Stages' : bd.tracers ? 'Tracers' : `${bd.c.name}  ${tv(sc.lo)}–${tv(sc.hi)}${sc.log ? ' log' : ''}`;
+    const tv = v => fmt(v, Math.abs(v) < 10 ? 1 : 0);
+    const items = !bd.cs ? [[bd.strip ? 'Stages' : 'Tracers', ink]] : bd.cs.map(c => { const sc = profScale(c); return [`${c.name}  ${tv(sc.lo)}–${tv(sc.hi)}${sc.log ? ' log' : ''}`, logColor(c, profCurves().indexOf(c))]; });
     const md = Math.max(a, Math.min(b, Math.max(profAt(P.x, mds, x0 + 4 / kx), P.from + 500)));
-    const x = Math.max(XM(md), m.l) + 4, y = YM(md) + bd.top + 2, tw = g.measureText(tx).width + 8;
-    g.fillStyle = panel; g.globalAlpha = 0.85; g.fillRect(x, y, tw, 14); g.globalAlpha = 1; g.fillStyle = !bd.c ? ink : logColor(bd.c, profCurves().indexOf(bd.c)); g.textAlign = 'left'; g.fillText(tx, x + 4, y + 11);
+    let x = Math.max(XM(md), m.l) + 4; const y = YM(md) + bd.top + 2;
+    items.forEach(([tx, col]) => { const tw = g.measureText(tx).width + 8;
+      g.fillStyle = panel; g.globalAlpha = 0.85; g.fillRect(x, y, tw, 14); g.globalAlpha = 1; g.fillStyle = col; g.textAlign = 'left'; g.fillText(tx, x + 4, y + 11); x += tw + 6; });
   });
   g.restore();
   g.strokeStyle = css('--line'); g.strokeRect(m.l + 0.5, m.t + 0.5, iw, ih);
@@ -172,7 +179,7 @@ function profReadout() {
   if (!G || md == null) { el.textContent = 'Click a stage to edit it · drag a plug to move it · wheel zooms along the hole · Alt + wheel changes the vertical scale · drag moves · double-click fits'; return; }
   const parts = [`MD ${fmt(md, 0)}`, `TVD ${fmt(profAt(G.mds, G.tvds, md), 1)}`];
   const s = WP.stageIntervals(state.stages || []).find(x => md >= x.top && md <= x.bot);
-  G.bands.forEach(bd => { if (!bd.c) return; const p = WP.logSeries(bd.c, md - 5, md + 5, 100); if (!p.length) return; const q = p.reduce((a, b) => Math.abs(b[0] - md) < Math.abs(a[0] - md) ? b : a); parts.push(`${bd.c.name} ${fmt(q[1], Math.abs(q[1]) < 10 ? 2 : 0)}`); });
+  G.bands.flatMap(bd => bd.cs || []).forEach(c => { const p = WP.logSeries(c, md - 25, md + 25, 200); if (!p.length) return; const q = p.reduce((a, b) => Math.abs(b[0] - md) < Math.abs(a[0] - md) ? b : a); parts.push(`${c.name} ${fmt(q[1], Math.abs(q[1]) < 10 ? 2 : 0)}`); });
   if (s) { const st = state.stages.find(x => x.n === s.n), shots = WP.stageShots(st), tr = (state.tracers || []).filter(t => t.stages.includes(s.n));
     parts.unshift(`Stage ${s.n}: ${fmt(s.top, 0)}–${fmt(s.bot, 0)}, ${s.perfs.length} clusters${shots != null ? ', ' + shots + ' shots' : ''}${tr.length ? ', tracers ' + tr.map(t => `${t.name} (${t.phase})`).join(', ') : ''}`); }
   el.textContent = parts.join(' · '); el.title = el.textContent;
@@ -229,12 +236,14 @@ function renderProfilePanel() {
   $('#profStageInfo').textContent = S.length ? `${S.length} stages, ${S.reduce((a, s) => a + s.perfs.length, 0)} perfs, MD ${fmt(Math.min(...S.map(s => s.perfs[0] || s.plug)), 0)} to ${fmt(Math.max(...S.map(s => s.plug || s.perfs[s.perfs.length - 1])), 0)} ft.` : 'None yet.';
   if ($('#profTracks').contains(document.activeElement) && document.activeElement.type === 'number') return;
   $('#profTracks').innerHTML = !cs.length ? '<div class="hint">No logs on this well. Import LAS or CSV under Well logs on the Geosteering page.</div>' :
-    tr.map((t, i) => `<div data-tr="${i}" style="display:grid;grid-template-columns:1fr auto 62px;gap:4px 6px;align-items:center;margin-bottom:8px;font-size:14px">` +
-      `<b style="grid-column:1/-1">Track ${i + 1}</b><select data-k="curve"><option value="">none</option>${cs.map(c => `<option${c.name === t.curve ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select>` +
-      `<select data-k="side" style="width:auto"><option value="above"${t.side === 'above' ? ' selected' : ''}>Above</option><option value="below"${t.side === 'below' ? ' selected' : ''}>Below</option></select>` +
-      `<input type="number" data-k="h" min="20" max="400" step="10" value="${t.h}" title="Track height on screen, pixels">` +
-      `<span style="grid-column:1/-1;display:flex;gap:6px"><button class="small" data-b="scale"${t.curve ? '' : ' disabled'}>Scale…</button><button class="small" data-b="fill"${t.curve ? '' : ' disabled'}>Fill…</button><span class="grow" style="flex:1"></span>` +
-      `<button class="small ghost" data-b="in" title="Move nearer the wellbore">↑ nearer</button><button class="small ghost" data-b="del" title="Remove this track">×</button></span></div>`).join('');
+    tr.map((t, i) => `<div data-tr="${i}" style="display:grid;grid-template-columns:1fr auto auto auto;gap:4px 6px;align-items:center;margin-bottom:12px;font-size:14px">` +
+      `<b style="grid-column:1/3">Track ${i + 1}</b><select data-k="side" style="width:auto"><option value="above"${t.side === 'above' ? ' selected' : ''}>Above</option><option value="below"${t.side === 'below' ? ' selected' : ''}>Below</option></select>` +
+      `<input type="number" data-k="h" min="20" max="400" step="10" value="${t.h}" title="Track height on screen, pixels" style="width:62px">` +
+      profNames(t).map((n, j) => `<select data-k="curve" data-j="${j}"><option value="">none</option>${cs.map(c => `<option${c.name === n ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select>` +
+        `<button class="small" data-b="scale" data-j="${j}"${n ? '' : ' disabled'}>Scale…</button><button class="small" data-b="fill" data-j="${j}"${n ? '' : ' disabled'}>Fill…</button>` +
+        (j ? `<button class="small ghost" data-b="delc" data-j="${j}" title="Take this curve off the track">×</button>` : '<span></span>')).join('') +
+      `<span style="grid-column:1/-1;display:flex;gap:6px"><button class="small" data-b="addc">+ Curve on this track</button><span class="grow" style="flex:1"></span>` +
+      `<button class="small ghost" data-b="in" title="Move nearer the wellbore">↑ nearer</button><button class="small ghost" data-b="del" title="Remove this track">Remove track</button></span></div>`).join('');
 }
 /* Fills the window with the chart, then draws it. Skips itself while the tab is hidden. */
 function renderProfile() {
@@ -295,14 +304,18 @@ $('#bProfReset').onclick = () => profSet('tracks', profDefTracks());
 $('#profTracks').addEventListener('change', e => {
   const row = e.target.closest('[data-tr]'), k = e.target.dataset.k; if (!row || !k) return;
   const v = k === 'h' ? Math.max(20, Math.min(400, +e.target.value || 70)) : e.target.value;
-  e.target.blur(); profSetTracks(t => { t[+row.dataset.tr][k] = v; });
+  const j = +e.target.dataset.j;
+  e.target.blur(); profSetTracks(t => { const tr = t[+row.dataset.tr]; if (k === 'curve' && j) tr.more[j - 1] = v; else tr[k] = v; });
 });
 $('#profTracks').addEventListener('click', e => {
   const b = e.target.closest('[data-b]'), row = e.target.closest('[data-tr]'); if (!b || !row) return;
   const i = +row.dataset.tr, k = b.dataset.b;
+  const j = +b.dataset.j || 0;
   if (k === 'del') profSetTracks(t => t.splice(i, 1));
+  else if (k === 'addc') profSetTracks(t => t[i].more.push(''));
+  else if (k === 'delc') profSetTracks(t => t[i].more.splice(j - 1, 1));
   else if (k === 'in') profSetTracks(t => { for (let j = i - 1; j >= 0; j--) if (t[j].side === t[i].side) { [t[i], t[j]] = [t[j], t[i]]; break; } });
-  else { const c = profCurves().findIndex(x => x.name === profTracks()[i].curve); if (c >= 0) (k === 'scale' ? openScaleEditor : openFillEditor)(c); }
+  else { const c = profCurves().findIndex(x => x.name === profNames(profTracks()[i])[j]); if (c >= 0) (k === 'scale' ? openScaleEditor : openFillEditor)(c); }
 });
 { // wheel zoom, drag to move, hover readout
   const cv = $('#cvProfile'); let drag = null, raf = 0;
