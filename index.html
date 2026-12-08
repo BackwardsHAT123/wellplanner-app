@@ -734,7 +734,7 @@ td.bad{color:var(--warn);font-weight:700}
 <section class="panel" id="panel-stages" data-pw="440" hidden>
   <div class="phead"><h2>Stages and tracers</h2><span class="grow"></span><button class="small ghost phelp" title="Show or hide the explanations in this panel" aria-label="Help for Stages and tracers">?</button><button class="small ghost pclose" title="Close (Esc)" aria-label="Close Stages and tracers">✕</button></div>
   <div class="pbody">
-    <div class="card hint help" style="margin-top:0">Click a stage on the chart, or pick it here. Clusters are numbered from the deepest, as in the completion table. Changing the number of clusters spaces them evenly between the shallowest and deepest. Gun length is per cluster, so shots per stage = clusters × gun length × shots per ft. For a tracer, type its stages as 1-5, 8 or select stages on the chart (Shift or Cmd click) and press Use selected.</div>
+    <div class="card hint help" style="margin-top:0">Click a stage on the chart, or pick it here. Leave Stage top blank to have it start at the next plug up the hole. Clusters are numbered from the deepest, as in the completion table. Changing the number of clusters spaces them evenly between the shallowest and deepest. Gun length is per cluster, so shots per stage = clusters × gun length × shots per ft. For a tracer, type its stages as 1-5, 8 or select stages on the chart (Shift or Cmd click) and press Use selected.</div>
     <div class="card"><h3>Stage</h3><div id="stgEdit"></div></div>
     <div class="card"><h3>Tracers</h3><div id="trList"></div><div class="toolbar" style="margin-top:8px"><button class="small" id="bTrAdd">Add tracer</button><span class="grow" style="flex:1"></span><button class="small" id="bStgCsv" title="One line per stage: depths, clusters, guns, shots and tracers">Export stage CSV</button></div></div>
   </div>
@@ -922,7 +922,7 @@ td.bad{color:var(--warn);font-weight:700}
   </div>
 
   <div class="pane" id="pane-profile">
-    <div class="card help pagehelp"><h3>About the Profile page</h3><ul><li>The lateral side-on, left to right, TVD down the page. The wellbore is the depth track: a tick every 100 ft of MD, labelled every 1,000 ft. It is the actual survey with its projection to the bit, or the plan without one.</li><li>Log tracks ride below and above the wellbore and bend with it, so each sample sits straight above or below its own depth. Colours, scales and fills are the ones set on the Geosteering page.</li><li>The strip beside the wellbore shows the frac stages: shaded blocks are stage intervals, the heavy bar is the plug, thin ticks are perfs. Paste them with <b>Stages…</b>. Click a stage to edit it in <b>Stages and tracers</b> (Shift for a run of stages, Cmd to add one). Tracer rows beside the strip show what went where: solid = oil, pale = water.</li><li>Opens at 1″ = 100 ft vertically with the whole lateral across. <b>Wheel</b> zooms along the hole, <b>Alt + wheel</b> changes the vertical scale, <b>drag</b> moves the picture, <b>double-click</b> or <b>Fit lateral</b> resets the view. Tracks and what is on them are set in <b>Profile display</b> (left menu). Inches are screen inches at 96 dots; your monitor may differ a little.</li></ul></div>
+    <div class="card help pagehelp"><h3>About the Profile page</h3><ul><li>The lateral side-on, left to right, TVD down the page. The wellbore is the depth track: a tick every 100 ft of MD, labelled every 1,000 ft. It is the actual survey with its projection to the bit, or the plan without one.</li><li>Log tracks ride below and above the wellbore and bend with it, so each sample sits straight above or below its own depth. Colours, scales and fills are the ones set on the Geosteering page.</li><li>The strip beside the wellbore shows the frac stages: shaded blocks are stage intervals, the heavy bar is the plug, thin ticks are perfs. Paste them with <b>Stages…</b>. Click a stage to edit it in <b>Stages and tracers</b> (Shift for a run of stages, Cmd to add one). Drag a plug bar to move it; the stage above follows. Tracer rows beside the strip show what went where: solid = oil, pale = water.</li><li>Opens at 1″ = 100 ft vertically with the whole lateral across. <b>Wheel</b> zooms along the hole, <b>Alt + wheel</b> changes the vertical scale, <b>drag</b> moves the picture, <b>double-click</b> or <b>Fit lateral</b> resets the view. Tracks and what is on them are set in <b>Profile display</b> (left menu). Inches are screen inches at 96 dots; your monitor may differ a little.</li></ul></div>
     <div class="plot" id="profPlot"><h4>Profile <span id="profSub"></span><span class="grow"></span>
       <label class="pfl">1″ = <input type="number" id="profVs" min="5" step="10"> ft vertical</label>
       <label class="pfl">1″ = <input type="number" id="profHs" min="5" step="50"> ft across</label>
@@ -980,23 +980,23 @@ td.bad{color:var(--warn);font-weight:700}
   <canvas id="cvTgtDist" style="cursor:crosshair"></canvas>
   <div class="hint help" style="margin:2px 4px 0;font-size:12px">Mouse wheel zooms the MD axis, Shift + wheel pans, double-click shows it all. Solid = actual survey, dashed = projection to the bit. Shaded band = the line's window; dashed magenta = a newer target line takes over.</div>
 </div>
-<script src="core.js?v=27fd48bfd5"></script>
+<script src="core.js?v=af39f50c6a"></script>
 <script src="assets/wall_logo.js"></script>
-<script src="app_main.js?v=27fd48bfd5"></script>
-<script src="app_uncertainty.js?v=27fd48bfd5"></script>
-<script src="app_3d.js?v=27fd48bfd5"></script>
-<script src="app_charts.js?v=27fd48bfd5"></script>
-<script src="app_logs.js?v=27fd48bfd5"></script>
-<script src="app_seismic.js?v=27fd48bfd5"></script>
-<script src="app_profile.js?v=27fd48bfd5"></script>
-<script src="app_stages.js?v=27fd48bfd5"></script>
-<script src="app_wall.js?v=27fd48bfd5"></script>
-<script src="app_versions.js?v=27fd48bfd5"></script>
-<script src="app_td.js?v=27fd48bfd5"></script>
-<script src="app_project.js?v=27fd48bfd5"></script>
-<script src="app_layout.js?v=27fd48bfd5"></script>
-<script src="app_library.js?v=27fd48bfd5"></script>
-<script src="app_sync.js?v=27fd48bfd5"></script>
+<script src="app_main.js?v=af39f50c6a"></script>
+<script src="app_uncertainty.js?v=af39f50c6a"></script>
+<script src="app_3d.js?v=af39f50c6a"></script>
+<script src="app_charts.js?v=af39f50c6a"></script>
+<script src="app_logs.js?v=af39f50c6a"></script>
+<script src="app_seismic.js?v=af39f50c6a"></script>
+<script src="app_profile.js?v=af39f50c6a"></script>
+<script src="app_stages.js?v=af39f50c6a"></script>
+<script src="app_wall.js?v=af39f50c6a"></script>
+<script src="app_versions.js?v=af39f50c6a"></script>
+<script src="app_td.js?v=af39f50c6a"></script>
+<script src="app_project.js?v=af39f50c6a"></script>
+<script src="app_layout.js?v=af39f50c6a"></script>
+<script src="app_library.js?v=af39f50c6a"></script>
+<script src="app_sync.js?v=af39f50c6a"></script>
 
 </body>
 </html>

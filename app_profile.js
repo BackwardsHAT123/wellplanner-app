@@ -168,7 +168,7 @@ function profStages(g, bd, along, ribbon, XM, YM, md0, md1, ink, muted) {
 /* Line under the chart: depth, position, stage and the log values at the hover MD. */
 function profReadout() {
   const G = PROF.g, md = PROF.hov, el = $('#profRd');
-  if (!G || md == null) { el.textContent = 'Click a stage to edit it · wheel zooms along the hole · Alt + wheel changes the vertical scale · drag moves · double-click fits'; return; }
+  if (!G || md == null) { el.textContent = 'Click a stage to edit it · drag a plug to move it · wheel zooms along the hole · Alt + wheel changes the vertical scale · drag moves · double-click fits'; return; }
   const parts = [`MD ${fmt(md, 0)}`, `TVD ${fmt(profAt(G.mds, G.tvds, md), 1)}`];
   const s = WP.stageIntervals(state.stages || []).find(x => md >= x.top && md <= x.bot);
   G.bands.forEach(bd => { if (!bd.c) return; const p = WP.logSeries(bd.c, md - 5, md + 5, 100); if (!p.length) return; const q = p.reduce((a, b) => Math.abs(b[0] - md) < Math.abs(a[0] - md) ? b : a); parts.push(`${bd.c.name} ${fmt(q[1], Math.abs(q[1]) < 10 ? 2 : 0)}`); });
@@ -202,6 +202,24 @@ function profHit(e) {
   if (!(Math.abs(dy) <= PROF_DEPTH_H / 2 || G.bands.some(b => (b.strip || b.tracers) && dy >= b.top && dy <= b.bot))) return null;
   const s = WP.stageIntervals(state.stages || []).find(q => md >= q.top && md <= q.bot);
   return s ? s.n : null;
+}
+/* The stage whose plug bar is under the mouse (on the stage strip, within 5 px), or null. */
+function profPlugAt(e) {
+  const G = PROF.g, bd = G && G.bands.find(b => b.strip); if (!bd) return null;
+  const r = $('#cvProfile').getBoundingClientRect(), px = e.clientX - r.left - G.m.l, py = e.clientY - r.top - G.m.t;
+  let best = null, near = 5;
+  (state.stages || []).forEach(s => {
+    if (s.plug == null) return;
+    const d = Math.abs((profAt(G.mds, G.xs, s.plug) - G.x0) * G.kx - px), dy = py - (G.ih / 2 + (profAt(G.mds, G.tvds, s.plug) - G.yc) * G.ky);
+    if (d <= near && dy >= bd.top && dy <= bd.bot) { best = s; near = d; }
+  });
+  return best;
+}
+/* Drag a plug to a new depth, whole feet. It stays between its own deepest cluster and the next deeper stage's shallowest. */
+function profMovePlug(s, md) {
+  const deeper = (state.stages || []).find(x => x.n === s.n - 1);
+  const lo = s.perfs.length ? s.perfs[s.perfs.length - 1] : -Infinity, hi = deeper && deeper.perfs.length ? deeper.perfs[0] : Infinity;
+  s.plug = Math.round(lo <= hi ? Math.max(lo, Math.min(hi, md)) : md);
 }
 /* Display panel: one row per track, plus the stage summary. */
 function renderProfilePanel() {
@@ -251,11 +269,11 @@ function openStages() {
       (r.skipped.length ? ` ${r.skipped.length} line${r.skipped.length === 1 ? '' : 's'} not read, first: "${r.skipped[0].slice(0, 50)}".` : '');
     $e('#stSet').disabled = $e('#stMerge').disabled = !r.stages.length;
   };
-  const done = list => { const old = new Map(cur.map(s => [s.n, s])); list = list.map(s => Object.assign({}, old.get(s.n), s));   // gun length and shots/ft stay with their stage number
+  const done = list => { const old = new Map(cur.map(s => [s.n, s])); list = list.map(s => { const o = old.get(s.n) || {}, keep = {}; if (o.gun != null) keep.gun = o.gun; if (o.spf != null) keep.spf = o.spf; return Object.assign(keep, s); });   // gun length and shots/ft stay with their stage number; a typed top does not outlive new depths
     if (list.length) state.stages = list; else delete state.stages; autosave(); ov.remove(); renderProfile(); };
   $e('#stText').oninput = check; check();
   $e('#stSet').onclick = () => done(read().stages);
-  $e('#stMerge').onclick = () => { const by = new Map(cur.map(s => [s.n, s])); read().stages.forEach(s => by.set(s.n, Object.assign({}, by.get(s.n), s))); done([...by.values()].sort((a, b) => a.n - b.n)); };
+  $e('#stMerge').onclick = () => { const by = new Map(cur.map(s => [s.n, s])); read().stages.forEach(s => by.set(s.n, s)); done([...by.values()].sort((a, b) => a.n - b.n)); };
   $e('#stClear').onclick = () => { if (confirm('Remove all stages and perforations from this well?')) done([]); };
   $e('#stCancel').onclick = () => ov.remove();
   $e('#stText').focus();
@@ -298,15 +316,21 @@ $('#profTracks').addEventListener('click', e => {
     else { const at = G.x0 + px / G.kx, hs = Math.max(10, Math.min(20000, G.hs * k)); PROF.hs = hs; PROF.x0 = at - px * hs / PPI; }
     soon();
   }, { passive: false });
-  cv.addEventListener('pointerdown', e => { const G = PROF.g; if (!G || e.button) return; drag = { x: e.clientX, y: e.clientY, x0: G.x0, yc: G.yc, hs: G.hs, kx: G.kx, ky: G.ky }; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointerdown', e => { const G = PROF.g; if (!G || e.button) return; const plug = profPlugAt(e); if (plug) { drag = { plug, at: e.clientX, moved: false }; cv.setPointerCapture(e.pointerId); return; } drag = { x: e.clientX, y: e.clientY, x0: G.x0, yc: G.yc, hs: G.hs, kx: G.kx, ky: G.ky }; cv.setPointerCapture(e.pointerId); });
   cv.addEventListener('pointermove', e => {
     const G = PROF.g; if (!G) return;
-    if (drag) { PROF.hs = drag.hs; PROF.x0 = drag.x0 - (e.clientX - drag.x) / drag.kx; PROF.yc = drag.yc - (e.clientY - drag.y) / drag.ky; }
     const x = G.x0 + (e.clientX - cv.getBoundingClientRect().left - G.m.l) / G.kx;
+    cv.style.cursor = (drag ? drag.plug : profPlugAt(e)) ? 'col-resize' : '';
+    if (drag && drag.plug) {
+      if (drag.moved || Math.abs(e.clientX - drag.at) > 3) { drag.moved = true; profMovePlug(drag.plug, profAt(G.xs, G.mds, x)); }
+    } else if (drag) { PROF.hs = drag.hs; PROF.x0 = drag.x0 - (e.clientX - drag.x) / drag.kx; PROF.yc = drag.yc - (e.clientY - drag.y) / drag.ky; }
     PROF.hov = x >= G.xs[0] && x <= G.xs[G.xs.length - 1] ? profAt(G.xs, G.mds, x) : null;
     soon();
   });
-  const up = () => { drag = null; };
+  const up = () => {
+    const d = drag; drag = null; if (!d || !d.plug || !d.moved) return;
+    PROF.sel = [d.plug.n]; autosave(); renderProfile();
+  };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   cv.addEventListener('pointerleave', () => { PROF.hov = null; soon(); profReadout(); });
   cv.addEventListener('dblclick', e => { if (profHit(e) == null) $('#bProfFit').click(); });

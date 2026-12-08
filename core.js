@@ -1456,12 +1456,12 @@
     return { stages: [...byN.values()].sort((a, b) => a.n - b.n), skipped };
   }
   /* MD interval of each stage: bottom at its own plug (else its deepest perf), top at the next stage's plug (stage n + 1, set just
-   * above this one) when that lies above its perfs, else 5 ft above its shallowest perf. */
+   * above this one) when that lies above its perfs, else 5 ft above its shallowest perf. A top typed by hand (s.top) wins. */
   function stageIntervals(stages) {
     const by = new Map(stages.map(s => [s.n, s]));
     return stages.map(s => {
       const bot = s.plug != null ? s.plug : s.perfs[s.perfs.length - 1], hiPerf = s.perfs.length ? s.perfs[0] : bot, nx = by.get(s.n + 1);
-      const top = nx && nx.plug != null && nx.plug < bot && nx.plug <= hiPerf ? nx.plug : hiPerf - 5;
+      const top = s.top != null && s.top < bot ? s.top : nx && nx.plug != null && nx.plug < bot && nx.plug <= hiPerf ? nx.plug : hiPerf - 5;
       return { n: s.n, top, bot, plug: s.plug, perfs: s.perfs };
     });
   }

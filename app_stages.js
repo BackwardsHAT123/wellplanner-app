@@ -1,6 +1,6 @@
 'use strict';
 /* Owns: pickStage, renderStagePanel, tracerColor (Stages and tracers panel of the Profile tab). Uses: state, autosave (main); download, safeName, apiTag (project); PROF, renderProfile (profile); openPanel (layout). File map and load order: CLAUDE.md "Architecture". */
-/* state.stages = [{ n, plug, perfs: [cluster MDs, shallow to deep], gun (ft per cluster), spf }]
+/* state.stages = [{ n, plug, perfs: [cluster MDs, shallow to deep], gun (ft per cluster), spf, top (typed; else automatic) }]
  * state.tracers = [{ name, phase: 'oil'|'water', stages: [n] }] */
 const TRACER_COLS = ['#8e44ad', '#0b7a75', '#c0392b', '#1f6fb2', '#b7791f', '#2e7d32', '#ad1457', '#455a64'];
 const tracerColor = i => TRACER_COLS[i % TRACER_COLS.length];
@@ -25,7 +25,7 @@ function renderStagePanel() {
     if (s) {
       const iv = WP.stageIntervals(S).find(x => x.n === s.n), shots = WP.stageShots(s), c = s.perfs.length;
       h += `<div class="hint" style="margin:4px 0">Interval ${fmt(iv.top, 0)} to ${fmt(iv.bot, 0)} ft (${fmt(iv.bot - iv.top, 0)} ft)</div>` +
-        `<div class="g2"><label class="f">Plug depth (MD)${num('plug', s.plug)}</label><label class="f">Clusters${num('count', c, 'min="1" max="40" step="1"')}</label>` +
+        `<div class="g2"><label class="f">Stage top (MD)${num('top', s.top, `placeholder="auto ${Math.round(iv.top)}"`)}</label><label class="f">Plug depth (MD)${num('plug', s.plug)}</label><label class="f">Clusters${num('count', c, 'min="1" max="40" step="1"')}</label><span></span>` +
         `<label class="f">Gun length (ft)${num('gun', s.gun, 'min="0"')}</label><label class="f">Shots per ft${num('spf', s.spf, 'min="0"')}</label></div>` +
         `<div style="margin:6px 0;font-size:14px">${shots != null ? `<b>${shots} shots</b> in the stage (${Math.round(s.gun * s.spf * 10) / 10} per cluster)` : 'Enter gun length and shots per ft to count shots.'}</div>` +
         `<div class="toolbar"><button class="small" data-sb="gunsel"${PROF.sel.length > 1 ? '' : ' disabled'}>Guns to selected</button><button class="small" data-sb="gunall">Guns to all stages</button></div>` +
@@ -46,7 +46,7 @@ $('#stgEdit').addEventListener('change', e => {
   const s = stageCur(); if (!s) return;
   const v = parseFloat(e.target.value), ok = isFinite(v) && v > 0;
   if (k === 'plug') s.plug = ok ? v : null;
-  else if (k === 'gun' || k === 'spf') { if (ok) s[k] = v; else delete s[k]; }
+  else if (k === 'gun' || k === 'spf' || k === 'top') { if (ok) s[k] = v; else delete s[k]; }
   else if (k === 'perf') { if (ok) s.perfs[+e.target.dataset.i] = v; s.perfs.sort((a, b) => a - b); }
   else if (k === 'count') {
     const n = Math.round(v); if (!(n >= 1 && n <= 40) || n === s.perfs.length) { renderStagePanel(); return; }
