@@ -410,18 +410,52 @@ const GEO_BELOW = 0.15;     // room under the bit on the TVD chart, as a share o
  * (dragged on the divider between them, kept in this browser and in display presets; default 40 / 60). */
 const GEO_SPLIT = 0.4, GEO_SPLIT_KEY = 'wellplanner.geoSplit';
 const GEO = { split: GEO_SPLIT, logH: 300, tvdH: 300, trackH: (i, n) => { const u = Math.max(44, (GEO.logH - 30) / n); return Math.round(i === n - 1 ? u + 30 : u); } };
+/* Folding the three Geosteering cards (Well logs, TVD vs MD, Distance to target line): a click on a card's title bar folds it to
+ * that bar and the open ones share the height. At least one shown card always stays open. Kept in this browser (GEO_FOLD_KEY). */
+const GEO_CARDS = ['log', 'tvd', 'dist'], GEO_CARD_ID = { log: 'logPlot', tvd: 'geoTvd', dist: 'geoDist' }, GEO_FOLD_KEY = 'wellplanner.geoFold';
+GEO.fold = { log: false, tvd: false, dist: false };
+try { const f = JSON.parse(localStorage.getItem(GEO_FOLD_KEY)); if (f) GEO_CARDS.forEach(k => { GEO.fold[k] = !!f[k]; }); } catch (e) {}
+/* Open cards among those shown; if every shown card is folded (a card was hidden since), the TVD chart (or the first) opens. */
+function geoOpen(vis) {
+  const op = vis.filter(k => !GEO.fold[k]);
+  return op.length || !vis.length ? op : [vis.includes('tvd') ? 'tvd' : vis[0]];
+}
+GEO_CARDS.forEach(k => {
+  const card = $('#' + GEO_CARD_ID[k]), h = card.querySelector('h4');
+  h.classList.add('foldh'); h.title = 'Click the title bar to fold or unfold this card';
+  h.insertAdjacentHTML('afterbegin', '<span class="foldi" aria-hidden="true">▾</span>');
+  h.addEventListener('click', e => {
+    if (e.target.closest('button, input, select, label, a, .zwrap, textarea')) return;   // the controls in the bar keep working
+    const vis = GEO_CARDS.filter(c => !$('#' + GEO_CARD_ID[c]).hidden), op = geoOpen(vis);
+    if (op.includes(k)) {
+      if (op.length === 1) { h.classList.remove('nofold'); void h.offsetWidth; h.classList.add('nofold'); return; }   // the last open card stays open
+      GEO.fold[k] = true;
+    } else { GEO.fold[k] = false; }
+    op.forEach(c => { GEO.fold[c] = c === k ? GEO.fold[c] : false; });   // a card opened only by geoOpen's fallback stays open
+    try { localStorage.setItem(GEO_FOLD_KEY, JSON.stringify(GEO.fold)); } catch (x) {}
+    drawGeo();
+  });
+});
 function layoutGeo(hasLogs, hasTvd, hasDist) {
   const main = $('main'), pane = $('#pane-geo'); pane.style.height = '';
   const top = pane.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop;
   const avail = Math.max(420, main.clientHeight - top - 24);       // main keeps 40px of padding at the bottom, less the pane's -20px margin, less a little slack
   pane.style.height = avail + 'px';
-  const n = (hasLogs ? 1 : 0) + (hasTvd ? 1 : 0); $('#geoEmpty').hidden = n > 0; if (!n) return;
+  $('#geoEmpty').hidden = hasLogs || hasTvd; if (!hasLogs && !hasTvd) return;
+  const vis = GEO_CARDS.filter(k => ({ log: hasLogs, tvd: hasTvd, dist: hasDist })[k]), op = geoOpen(vis);
+  GEO_CARDS.forEach(k => $('#' + GEO_CARD_ID[k]).classList.toggle('fold', !op.includes(k)));
   const hb = pane.querySelector('.pagehelp'), helpH = hb && hb.offsetParent ? hb.getBoundingClientRect().height + 8 : 0;   // page notes shown by ?
-  $('#geoSplit').hidden = n < 2;
-  const room = avail - helpH - 5 * n - (n > 1 ? 16 : 0);                   // 16: the divider and the gaps either side
-  const ls = n > 1 ? Math.max(180, Math.min(room - 180, room * GEO.split)) : room;   // neither below 180px   // section heights, each with 40px of title and padding
-  GEO.logH = ls - 40; GEO.tvdH = (n > 1 ? room - ls : room) - 40;
-  if (hasDist) { const d = Math.max(150, Math.round((GEO.tvdH + 40) * 0.3)); GEO.tvdH = Math.max(150, GEO.tvdH - d - 5); GEO.distH = d - 40; }   // distance strip: 30% of the TVD chart's share
+  const lower = op.filter(k => k !== 'log'), split = op.includes('log') && lower.length > 0;
+  $('#geoSplit').hidden = !split;
+  // section heights, each less its title bar and padding; a folded card keeps only its title bar
+  const foldH = vis.filter(k => !op.includes(k)).reduce((a, k) => a + $('#' + GEO_CARD_ID[k]).offsetHeight, 0);   // folded bars as drawn (a bar with controls may wrap)
+  const room = avail - helpH - 5 * vis.length - foldH - (split ? 16 : 0);   // 16: the divider and the gaps either side
+  const ls = !op.includes('log') ? 0 : split ? Math.max(180, Math.min(room - 180, room * GEO.split)) : room;   // neither below 180px
+  const low = room - ls, both = lower.length === 2, d = both ? Math.max(120, Math.round(low * 0.3)) : low;   // distance strip: 30% of the lower share when the TVD chart is open too
+  const ov = k => $('#' + GEO_CARD_ID[k] + ' > h4').offsetHeight + 20;   // title bar (taller when its controls wrap) + margins, padding, border
+  if (op.includes('log')) GEO.logH = ls - ov('log');
+  if (op.includes('tvd')) GEO.tvdH = Math.max(100, (both ? low - d - 5 : low) - ov('tvd'));
+  if (op.includes('dist')) GEO.distH = Math.max(70, d - ov('dist'));
   // an enlarged log or TVD chart (app_layout.js) takes the height of its box instead
   const mx = typeof PMAX !== 'undefined' && PMAX.el;          // PMAX loads after this file
   if (mx && mx.id === 'logPlot') GEO.logH = Math.max(150, mx.clientHeight - 50);
@@ -718,7 +752,7 @@ function setGeoSplit(v, keep) {
 {
   const bar = $('#geoSplit'); let drag = null, raf = 0;
   bar.addEventListener('pointerdown', e => {
-    const a = $('#logPlot').getBoundingClientRect(), b = $('#geoTvd').getBoundingClientRect();
+    const a = $('#logPlot').getBoundingClientRect(), b = [...$$('#pane-geo > .plot')].filter(p => !p.hidden).pop().getBoundingClientRect();   // logs top to the last card's bottom
     drag = { top: a.top, h: b.bottom - a.top }; bar.setPointerCapture(e.pointerId); bar.classList.add('drag'); e.preventDefault();
   });
   bar.addEventListener('pointermove', e => {
@@ -741,7 +775,7 @@ const geoClone = v => v == null ? null : JSON.parse(JSON.stringify(v));
 /* The current page's look as a preset (no data). */
 function geoPreTake(name) {
   const L = logsOf(state), cs = L ? L.curves : [];
-  return { name, split: Math.round(GEO.split * 1000) / 1000, logTops: LOGT.on, geoMap: state.geoMap !== false, geoCurve: state.geoCurve || null, curveAlpha: geoCurveAlpha(),
+  return { name, split: Math.round(GEO.split * 1000) / 1000, fold: Object.assign({}, GEO.fold), logTops: LOGT.on, geoMap: state.geoMap !== false, geoCurve: state.geoCurve || null, curveAlpha: geoCurveAlpha(),
     curves: cs.map(c => ({ name: c.name, trk: c.trk | 0, scale: geoClone(c.scale), color: c.color || null, fill: geoClone(c.fill) })) };
 }
 /* The preset entry for a curve: same name (any case), else the same kind (gamma, total gas, ROP, MSE). */
@@ -767,6 +801,7 @@ function geoPreApply(p) {
   if (p.curveAlpha) state.geoCurveAlpha = p.curveAlpha;
   if (p.logTops != null) { LOGT.on = !!p.logTops; $('#logTopsOn').checked = LOGT.on; try { localStorage.setItem('wellplanner.logTops', LOGT.on ? '1' : '0'); } catch (e) {} }
   if (p.split) setGeoSplit(p.split, true);
+  if (p.fold) { GEO_CARDS.forEach(k => { GEO.fold[k] = !!p.fold[k]; }); try { localStorage.setItem(GEO_FOLD_KEY, JSON.stringify(GEO.fold)); } catch (e) {} }
   if (L) logChanged(); else { autosave(); renderLogs(); drawGeo(); }
 }
 function renderGeoPre(msg) {
