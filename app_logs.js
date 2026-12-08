@@ -414,7 +414,7 @@ function geoCurveOnPath(g, lc, path, lo, hi) {
 }
 /* Small plan view (north up, equal scale) in the upper right of the TVD chart: plan and actual paths, the MD range on screen drawn
  * thicker, and a dot at the MD under the cursor so you can see where along the well you are. */
-function geoMapInset(g, lc, sv, pl, along, lo, hi) {
+function geoMapInset(g, lc, sv, pl, along, lo, hi, hov = ACT.hov && ACT.hov.md) {
   const all = [].concat(pl || [], sv || []); if (all.length < 2) return;
   const W = Math.round(Math.min(220, Math.max(120, lc.iw * 0.22))), H = Math.round(Math.min(170, Math.max(90, lc.ih * 0.42)));
   const x0 = lc.m.l + lc.iw - W - 6, y0 = lc.m.t + 6, pad = 12;
@@ -431,8 +431,8 @@ function geoMapInset(g, lc, sv, pl, along, lo, hi) {
   if (pl) { line(pl, css('--accent'), 1, -Infinity, Infinity); line(onScreen(pl), css('--accent'), 2.5, lo, hi); }
   if (sv) { line(sv, css('--ink'), 1, -Infinity, Infinity); line(onScreen(sv), css('--ink'), 2.5, lo, hi); }
   const s0 = P({ e: 0, n: 0 }); g.fillStyle = css('--ink'); g.beginPath(); g.arc(s0[0], s0[1], 2.5, 0, 2 * Math.PI); g.fill();   // surface location
-  if (ACT.hov && along && along.length > 1) {      // where the cursor is along the well
-    const r = WP.planAtMd(along, Math.max(along[0].md, Math.min(along[along.length - 1].md, ACT.hov.md))), p = P(r);
+  if (hov != null && along && along.length > 1) {      // where the cursor is along the well
+    const r = WP.planAtMd(along, Math.max(along[0].md, Math.min(along[along.length - 1].md, hov))), p = P(r);
     g.fillStyle = LOG_RED; g.strokeStyle = css('--panel'); g.lineWidth = 2; g.beginPath(); g.arc(p[0], p[1], 5, 0, 2 * Math.PI); g.fill(); g.stroke();
   }
   g.fillStyle = css('--muted'); g.font = '600 10px -apple-system,Segoe UI,system-ui,sans-serif'; g.textAlign = 'center';

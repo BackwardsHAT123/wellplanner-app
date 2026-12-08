@@ -5,7 +5,7 @@
 const PROF = { key: null, hs: null, x0: null, yc: null, hov: null, g: null };   // hs null = fit the lateral, x0 / yc null = auto
 const PPI = 96, PROF_DEPTH_H = 24, PROF_STRIP_H = 34, PROF_GAP = 3, PROF_TR_H = 12;
 PROF.sel = [];     // selected stage numbers (app_stages.js)
-const profCfg = () => Object.assign({ vs: 100, x: 'vs', tops: true, strip: 'above' }, state.profile);
+const profCfg = () => Object.assign({ vs: 100, x: 'vs', tops: true, map: true, strip: 'above' }, state.profile);
 /* Change a saved display setting. */
 function profSet(k, v) { state.profile = Object.assign({}, state.profile, { [k]: v }); autosave(); renderProfile(); }
 const profCurves = () => { const L = logsOf(state); return L ? L.curves : []; };
@@ -146,6 +146,7 @@ function drawProfile() {
   });
   g.restore();
   g.strokeStyle = css('--line'); g.strokeRect(m.l + 0.5, m.t + 0.5, iw, ih);
+  if (cfg.map) geoMapInset(g, { m, iw, ih }, ACT.rows, M.survey, geoAlong(), md0, md1, PROF.hov);   // the Geosteering tab's map, following this view and cursor
   profReadout();
 }
 /* Stage strip: shaded interval and number per stage, perfs as ticks, the plug as a heavy bar at the bottom (deep) end. */
@@ -224,7 +225,7 @@ function profMovePlug(s, md) {
 /* Display panel: one row per track, plus the stage summary. */
 function renderProfilePanel() {
   const cfg = profCfg(), cs = profCurves(), tr = profTracks(), S = state.stages || [];
-  $('#profTops').checked = cfg.tops; $('#profStrip').value = cfg.strip;
+  $('#profTops').checked = cfg.tops; $('#profMap').checked = cfg.map; $('#profStrip').value = cfg.strip;
   $('#profStageInfo').textContent = S.length ? `${S.length} stages, ${S.reduce((a, s) => a + s.perfs.length, 0)} perfs, MD ${fmt(Math.min(...S.map(s => s.perfs[0] || s.plug)), 0)} to ${fmt(Math.max(...S.map(s => s.plug || s.perfs[s.perfs.length - 1])), 0)} ft.` : 'None yet.';
   if ($('#profTracks').contains(document.activeElement) && document.activeElement.type === 'number') return;
   $('#profTracks').innerHTML = !cs.length ? '<div class="hint">No logs on this well. Import LAS or CSV under Well logs on the Geosteering page.</div>' :
@@ -287,6 +288,7 @@ $('#profHs').onchange = e => {      // keeps the middle of the picture where it 
 $('#profX').onchange = e => profSet('x', e.target.value);
 $('#bProfFit').onclick = () => { PROF.hs = PROF.x0 = PROF.yc = null; drawProfile(); };
 $('#profTops').onchange = e => profSet('tops', e.target.checked);
+$('#profMap').onchange = e => profSet('map', e.target.checked);
 $('#profStrip').onchange = e => profSet('strip', e.target.value);
 $('#bProfAdd').onclick = () => profSetTracks(t => t.push({ curve: '', side: 'above', h: 70 }));
 $('#bProfReset').onclick = () => profSet('tracks', profDefTracks());

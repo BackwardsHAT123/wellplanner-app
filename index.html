@@ -726,7 +726,7 @@ td.bad{color:var(--warn);font-weight:700}
   <div class="pbody">
     <div class="card hint help" style="margin-top:0">Each track shows one log curve, below or above the wellbore; tracks are listed from the wellbore outward on each side. Gamma in track 1 is colour filled above the curve. Import logs under Well logs on the Geosteering page. Scale… and Fill… change the curve itself, so Geosteering shows the same.</div>
     <div class="card"><h3>Log tracks</h3><div id="profTracks"></div><div class="toolbar" style="margin-top:8px"><button class="small" id="bProfAdd">Add track</button><button class="small ghost" id="bProfReset">GR below, gas and MSE above</button></div></div>
-    <div class="card"><h3>Show</h3><label class="chk"><input type="checkbox" id="profTops"><span>Formation tops</span></label>
+    <div class="card"><h3>Show</h3><label class="chk"><input type="checkbox" id="profTops"><span>Formation tops</span></label><label class="chk"><input type="checkbox" id="profMap"><span>Map in the upper right</span></label>
       <label class="f" style="margin-top:6px">Stage strip<select id="profStrip"><option value="above">Above the wellbore</option><option value="below">Below the wellbore</option></select></label></div>
     <div class="card"><h3>Stages and perforations</h3><div class="hint" id="profStageInfo" style="margin:0 0 6px"></div><button class="small" id="bProfStages2">Stages…</button></div>
   </div>
@@ -922,7 +922,7 @@ td.bad{color:var(--warn);font-weight:700}
   </div>
 
   <div class="pane" id="pane-profile">
-    <div class="card help pagehelp"><h3>About the Profile page</h3><ul><li>The lateral side-on, left to right, TVD down the page. The wellbore is the depth track: a tick every 100 ft of MD, labelled every 1,000 ft. It is the actual survey with its projection to the bit, or the plan without one.</li><li>Log tracks ride below and above the wellbore and bend with it, so each sample sits straight above or below its own depth. Colours, scales and fills are the ones set on the Geosteering page.</li><li>The strip beside the wellbore shows the frac stages: shaded blocks are stage intervals, the heavy bar is the plug, thin ticks are perfs. Paste them with <b>Stages…</b>. Click a stage to edit it in <b>Stages and tracers</b> (Shift for a run of stages, Cmd to add one). Drag a plug bar to move it; the stage above follows. Tracer rows beside the strip show what went where: solid = oil, pale = water.</li><li>Opens at 1″ = 100 ft vertically with the whole lateral across. <b>Wheel</b> zooms along the hole, <b>Alt + wheel</b> changes the vertical scale, <b>drag</b> moves the picture, <b>double-click</b> or <b>Fit lateral</b> resets the view. Tracks and what is on them are set in <b>Profile display</b> (left menu). Inches are screen inches at 96 dots; your monitor may differ a little.</li></ul></div>
+    <div class="card help pagehelp"><h3>About the Profile page</h3><ul><li>The lateral side-on, left to right, TVD down the page. The wellbore is the depth track: a tick every 100 ft of MD, labelled every 1,000 ft. It is the actual survey with its projection to the bit, or the plan without one.</li><li>The small map (upper right) is the well from above, north up: the stretch on screen is drawn heavier and the red dot follows the cursor. Switch it off in <b>Profile display</b>.</li><li>Log tracks ride below and above the wellbore and bend with it, so each sample sits straight above or below its own depth. Colours, scales and fills are the ones set on the Geosteering page.</li><li>The strip beside the wellbore shows the frac stages: shaded blocks are stage intervals, the heavy bar is the plug, thin ticks are perfs. Paste them with <b>Stages…</b>. Click a stage to edit it in <b>Stages and tracers</b> (Shift for a run of stages, Cmd to add one). Drag a plug bar to move it; the stage above follows. Tracer rows beside the strip show what went where: solid = oil, pale = water.</li><li>Opens at 1″ = 100 ft vertically with the whole lateral across. <b>Wheel</b> zooms along the hole, <b>Alt + wheel</b> changes the vertical scale, <b>drag</b> moves the picture, <b>double-click</b> or <b>Fit lateral</b> resets the view. Tracks and what is on them are set in <b>Profile display</b> (left menu). Inches are screen inches at 96 dots; your monitor may differ a little.</li></ul></div>
     <div class="plot" id="profPlot"><h4>Profile <span id="profSub"></span><span class="grow"></span>
       <label class="pfl">1″ = <input type="number" id="profVs" min="5" step="10"> ft vertical</label>
       <label class="pfl">1″ = <input type="number" id="profHs" min="5" step="50"> ft across</label>
@@ -980,23 +980,23 @@ td.bad{color:var(--warn);font-weight:700}
   <canvas id="cvTgtDist" style="cursor:crosshair"></canvas>
   <div class="hint help" style="margin:2px 4px 0;font-size:12px">Mouse wheel zooms the MD axis, Shift + wheel pans, double-click shows it all. Solid = actual survey, dashed = projection to the bit. Shaded band = the line's window; dashed magenta = a newer target line takes over.</div>
 </div>
-<script src="core.js?v=9c0b4ce6cd"></script>
+<script src="core.js?v=a13adaafa9"></script>
 <script src="assets/wall_logo.js"></script>
-<script src="app_main.js?v=9c0b4ce6cd"></script>
-<script src="app_uncertainty.js?v=9c0b4ce6cd"></script>
-<script src="app_3d.js?v=9c0b4ce6cd"></script>
-<script src="app_charts.js?v=9c0b4ce6cd"></script>
-<script src="app_logs.js?v=9c0b4ce6cd"></script>
-<script src="app_seismic.js?v=9c0b4ce6cd"></script>
-<script src="app_profile.js?v=9c0b4ce6cd"></script>
-<script src="app_stages.js?v=9c0b4ce6cd"></script>
-<script src="app_wall.js?v=9c0b4ce6cd"></script>
-<script src="app_versions.js?v=9c0b4ce6cd"></script>
-<script src="app_td.js?v=9c0b4ce6cd"></script>
-<script src="app_project.js?v=9c0b4ce6cd"></script>
-<script src="app_layout.js?v=9c0b4ce6cd"></script>
-<script src="app_library.js?v=9c0b4ce6cd"></script>
-<script src="app_sync.js?v=9c0b4ce6cd"></script>
+<script src="app_main.js?v=a13adaafa9"></script>
+<script src="app_uncertainty.js?v=a13adaafa9"></script>
+<script src="app_3d.js?v=a13adaafa9"></script>
+<script src="app_charts.js?v=a13adaafa9"></script>
+<script src="app_logs.js?v=a13adaafa9"></script>
+<script src="app_seismic.js?v=a13adaafa9"></script>
+<script src="app_profile.js?v=a13adaafa9"></script>
+<script src="app_stages.js?v=a13adaafa9"></script>
+<script src="app_wall.js?v=a13adaafa9"></script>
+<script src="app_versions.js?v=a13adaafa9"></script>
+<script src="app_td.js?v=a13adaafa9"></script>
+<script src="app_project.js?v=a13adaafa9"></script>
+<script src="app_layout.js?v=a13adaafa9"></script>
+<script src="app_library.js?v=a13adaafa9"></script>
+<script src="app_sync.js?v=a13adaafa9"></script>
 
 </body>
 </html>
