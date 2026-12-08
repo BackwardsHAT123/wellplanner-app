@@ -194,7 +194,6 @@ function drawGeoTvd(lo, hi, anyRight) {
   }
   lineChart('cvGeoTvd', { xl: 'Measured depth (ft)', xrange: [lo, hi], padRight: anyRight, dropLines: true, cursor: ACT.hov ? ACT.hov.md : null, series,
     under: (g, P) => { if (typeof seisUnder === 'function') seisUnder(g, P); if (band) geoTgtBand(g, P, band); } });
-  drawGeoDist(along, pl, lo, hi, anyRight);
   const cv = $('#cvGeoTvd'); if (!cv._lc || !cv.offsetParent) return;
   const g = cv.getContext('2d'); g.save(); g.setTransform(window.devicePixelRatio || 1, 0, 0, window.devicePixelRatio || 1, 0, 0);
   geoCurveOnPath(g, cv._lc, along, lo, hi);
@@ -262,38 +261,75 @@ function geoDistRows(along, pl) {
   if (GEO_DIST.key !== key) GEO_DIST = { key, rows: WP.tgtDistance(along, A, state.tgtLines, 1, actEnd), az: WP.norm360(A * 180 / Math.PI) };
   return GEO_DIST.rows;
 }
-/* Strip chart under TVD vs MD on the same MD axis: + above the live target line, - below, its window shaded, a dashed line where
- * the next target line takes over. The title gives the distance at the bit and the share of actual footage inside the window. */
-function drawGeoDist(along, pl, lo, hi, anyRight) {
-  const rows = geoDistRows(along, pl);
-  if (!rows.length) { $('#geoDistStat').textContent = ''; return; }
-  $('#cvGeoDist').style.height = GEO.distH + 'px';
+/* The wellbore path the target distance is measured on: actual survey plus its projection to the bit, else the plan. */
+function geoAlong() {
+  const sv = ACT.rows, pj = sv && aheadOf();
+  return sv ? sv.concat(pj ? pj.proj.rows.filter(r => r.md > sv[sv.length - 1].md) : []) : M.survey;
+}
+/* Distance to target line window, opened from its rail button on the Geosteering tab: a floating window (drag it by its title,
+ * resize from the corner) with the chart and Export CSV. + above the live target line, - below; each line's window shaded; a dashed
+ * magenta line where a newer line takes over. Own MD zoom (wheel, double-click for all), shared hover marker. */
+const TDW = { lo: null, hi: null, full: null };
+function tgtWinOpen(on) {
+  const w = $('#tgtDistWin'); w.hidden = !on;
+  const b = $('#rail .railbtn[data-view="tgtdist"]'); if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+  if (on) drawTgtWin();
+}
+function drawTgtWin() {
+  const w = $('#tgtDistWin'); if (w.hidden) return;
+  const rows = geoDistRows(geoAlong(), M.survey), msg = $('#tgtWinMsg'), cv = $('#cvTgtDist');
+  msg.hidden = rows.length > 0; cv.hidden = !rows.length; $('#bTgtWinCsv').disabled = !rows.length;
+  if (!rows.length) { $('#tgtWinStat').textContent = ''; return; }
+  const f0 = rows[0].md, f1 = rows[rows.length - 1].md; TDW.full = [f0, Math.max(f1, f0 + 10)];
+  if (TDW.lo != null && (TDW.lo < f0 || TDW.hi > f1 || TDW.hi - TDW.lo < 10)) TDW.lo = TDW.hi = null;
+  const lo = TDW.lo != null ? TDW.lo : TDW.full[0], hi = TDW.hi != null ? TDW.hi : TDW.full[1];
   const vis = rows.filter(r => r.md >= lo - 1 && r.md <= hi + 1), ink = css('--ink'), ft1 = v => (Math.abs(v) < 0.05 ? 0 : v).toFixed(1);
   const pts = src => vis.filter(r => r.src === src).map(r => [r.md, r.above]), lastAct = vis.filter(r => r.src === 'actual').pop();
   const series = [];
-  ['plan', 'actual', 'projected'].forEach(src => { const p = pts(src); if (src === 'projected' && p.length && lastAct) p.unshift([lastAct.md, lastAct.above]); if (p.length > 1 || (src !== 'projected' && p.length)) series.push({ name: src === 'plan' ? 'Plan' : src === 'actual' ? 'Actual' : 'Projected', color: src === 'plan' ? css('--accent') : ink, width: src === 'projected' ? 2 : 2.5, dash: src === 'projected' ? [6, 4] : null, pts: p }); });
+  ['plan', 'actual', 'projected'].forEach(src => { const p = pts(src); if (src === 'projected' && p.length && lastAct) p.unshift([lastAct.md, lastAct.above]);
+    if (p.length > 1 || (src !== 'projected' && p.length)) series.push({ name: src === 'plan' ? 'Plan' : src === 'actual' ? 'Actual' : 'Projected', color: src === 'plan' ? css('--accent') : ink, width: src === 'projected' ? 2 : 2.5, dash: src === 'projected' ? [6, 4] : null, pts: p }); });
   if (series[0]) series[0].scale = { fit: true };
   const win = vis.filter(r => r.up != null && r.dn != null);
   if (win.length) series.push({ name: '', color: 'transparent', noLegend: true, pts: [[win[0].md, Math.max(...win.map(r => r.up))], [win[0].md, -Math.max(...win.map(r => r.dn))]] });   // window always in view
   const takes = []; for (let i = 1; i < rows.length; i++) if (rows[i].name !== rows[i - 1].name) takes.push({ x: rows[i].md, color: TGT_COL });
-  lineChart('cvGeoDist', { xl: 'Measured depth (ft)', xrange: [lo, hi], padRight: anyRight, dropLines: true, cursor: ACT.hov ? ACT.hov.md : null, series, vlines: takes,
+  lineChart('cvTgtDist', { xl: 'Measured depth (ft)', xrange: [lo, hi], dropLines: true, cursor: ACT.hov ? ACT.hov.md : null, series, vlines: takes,
     hlines: [{ y: 0, color: TGT_COL, label: 'Target line' }],
-    under: (g, P) => { g.save(); g.fillStyle = TGT_COL; g.globalAlpha = 0.13;       // each row's own window, so a new line's window shows from its MD
+    under: (g, P) => { g.save(); g.fillStyle = TGT_COL; g.globalAlpha = 0.13;
       let i = 0; while (i < win.length) { let j = i; while (j + 1 < win.length && win[j + 1].name === win[i].name && win[j + 1].md - win[j].md < 1.5) j++;
         const a = win[i], b = win[j]; g.fillRect(P.X(a.md), P.Y(a.up), P.X(b.md) - P.X(a.md), P.Y(-a.dn) - P.Y(a.up)); i = j + 1; }   // one block per line: its window is fixed
       g.restore(); } });
   const act = rows.filter(r => r.src !== 'projected'), aw = act.filter(r => r.inWin != null), bit = rows[rows.length - 1];
-  const at = r => `${ft1(Math.abs(r.above))} ft ${r.above >= 0.05 ? 'above' : r.above <= -0.05 ? 'below' : 'on'} ${esc(r.name)}`;
-  $('#geoDistStat').textContent = `${bit.src === 'projected' ? 'At bit (projected)' : bit.src === 'plan' ? 'At plan TD' : 'At last survey'}: ${at(bit)}` +
+  const at = r => `${ft1(Math.abs(r.above))} ft ${r.above >= 0.05 ? 'above' : r.above <= -0.05 ? 'below' : 'on'} ${r.name}`;
+  const hv = ACT.hov && rows.find(r => r.md === Math.round(ACT.hov.md));
+  $('#tgtWinStat').textContent = (hv ? `MD ${fmt(hv.md, 0)}: ${at(hv)} · ` : '') + `${bit.src === 'projected' ? 'At bit (projected)' : bit.src === 'plan' ? 'At plan TD' : 'At last survey'}: ${at(bit)}` +
     (bit.src === 'projected' && act.length ? ` · last survey ${at(act[act.length - 1])}` : '') +
     (aw.length ? ` · in window ${(100 * aw.filter(r => r.inWin).length / aw.length).toFixed(1)}% of ${aw.length.toLocaleString()} ft` : '');
 }
-$('#bGeoDistCsv').onclick = () => {
-  const sv = ACT.rows, pj = sv && aheadOf(), pl = M.survey;
-  const along = sv ? sv.concat(pj ? pj.proj.rows.filter(r => r.md > sv[sv.length - 1].md) : []) : pl, rows = geoDistRows(along, pl);
-  if (!rows.length) { $('#geoDistStat').textContent = 'Nothing to export: add a target line and a survey first.'; return; }
+$('#bTgtWinCsv').onclick = () => {
+  const rows = geoDistRows(geoAlong(), M.survey); if (!rows.length) return;
   download(safeName() + (apiTag() ? '_' + apiTag() : '') + '_target_distance.csv', WP.tgtDistanceCsv(rows, GEO_DIST.az), 'text/csv');
 };
+$('#tgtWinClose').onclick = () => tgtWinOpen(false);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#tgtDistWin').hidden && !e.defaultPrevented) { tgtWinOpen(false); e.preventDefault(); } });
+{ // drag by the title bar, kept inside the window; redraw when resized from the corner
+  const w = $('#tgtDistWin'), bar = w.querySelector('.twhead'); let d = null;
+  bar.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; const r = w.getBoundingClientRect(); d = { x: e.clientX - r.left, y: e.clientY - r.top }; bar.setPointerCapture(e.pointerId); e.preventDefault(); });
+  bar.addEventListener('pointermove', e => { if (!d) return; w.style.left = Math.max(0, Math.min(innerWidth - 120, e.clientX - d.x)) + 'px'; w.style.top = Math.max(0, Math.min(innerHeight - 40, e.clientY - d.y)) + 'px'; w.style.right = 'auto'; w.style.bottom = 'auto'; });
+  const end = () => { d = null; }; bar.addEventListener('pointerup', end); bar.addEventListener('pointercancel', end);
+  let raf = 0; new ResizeObserver(() => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; drawTgtWin(); }); }).observe(w);
+  const cv = $('#cvTgtDist');
+  cv.addEventListener('wheel', e => {      // zoom about the cursor; sideways or Shift pans; out past everything shows all
+    const L = cv._lc; if (!L || !TDW.full) return; const f = (e.clientX - cv.getBoundingClientRect().left - L.m.l) / L.iw; if (f < 0 || f > 1) return; e.preventDefault();
+    const full = TDW.full, lo = L.xlo, hi = L.xhi, span = hi - lo, dx = e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX, dy = e.shiftKey ? 0 : e.deltaY;
+    let a, b;
+    if (Math.abs(dx) > Math.abs(dy)) { const s = dx / L.iw * span; a = lo + s; b = hi + s; if (a < full[0]) { b += full[0] - a; a = full[0]; } if (b > full[1]) { a -= b - full[1]; b = full[1]; } }
+    else { const ns = Math.max(GEO_MINSPAN, span * Math.exp(dy * (e.ctrlKey ? 0.01 : 0.0015))), atx = lo + f * span;
+      if (ns >= full[1] - full[0]) { TDW.lo = TDW.hi = null; } else { a = atx - f * ns; b = a + ns; if (a < full[0]) { b += full[0] - a; a = full[0]; } if (b > full[1]) { a -= b - full[1]; b = full[1]; } } }
+    if (a != null) { TDW.lo = a; TDW.hi = b; }
+    if (!raf) raf = requestAnimationFrame(() => { raf = 0; drawTgtWin(); });
+  }, { passive: false });
+  cv.addEventListener('dblclick', () => { TDW.lo = TDW.hi = null; drawTgtWin(); });
+}
 function renderTgt() {
   const ts = state.tgtLines || [], ft = v => fmt(v, v % 1 ? 1 : 0);
   ts.forEach(t => { if (t.md === undefined) { const m = /target\s*#?\s*([\d,]+(?:\.\d+)?)/i.exec(t.name || ''), v = m ? parseFloat(m[1].replace(/,/g, '')) : NaN; t.md = v >= 500 ? v : null; } });   // lines added before the MD was read
@@ -410,10 +446,10 @@ const GEO_BELOW = 0.15;     // room under the bit on the TVD chart, as a share o
  * (dragged on the divider between them, kept in this browser and in display presets; default 40 / 60). */
 const GEO_SPLIT = 0.4, GEO_SPLIT_KEY = 'wellplanner.geoSplit';
 const GEO = { split: GEO_SPLIT, logH: 300, tvdH: 300, trackH: (i, n) => { const u = Math.max(44, (GEO.logH - 30) / n); return Math.round(i === n - 1 ? u + 30 : u); } };
-/* Folding the three Geosteering cards (Well logs, TVD vs MD, Distance to target line): a click on a card's title bar folds it to
+/* Folding the Geosteering cards (Well logs, TVD vs MD): a click on a card's title bar folds it to
  * that bar and the open ones share the height. At least one shown card always stays open. Kept in this browser (GEO_FOLD_KEY). */
-const GEO_CARDS = ['log', 'tvd', 'dist'], GEO_CARD_ID = { log: 'logPlot', tvd: 'geoTvd', dist: 'geoDist' }, GEO_FOLD_KEY = 'wellplanner.geoFold';
-GEO.fold = { log: false, tvd: false, dist: false };
+const GEO_CARDS = ['log', 'tvd'], GEO_CARD_ID = { log: 'logPlot', tvd: 'geoTvd' }, GEO_FOLD_KEY = 'wellplanner.geoFold';
+GEO.fold = { log: false, tvd: false };
 try { const f = JSON.parse(localStorage.getItem(GEO_FOLD_KEY)); if (f) GEO_CARDS.forEach(k => { GEO.fold[k] = !!f[k]; }); } catch (e) {}
 /* Open cards among those shown; if every shown card is folded (a card was hidden since), the TVD chart (or the first) opens. */
 function geoOpen(vis) {
@@ -436,39 +472,35 @@ GEO_CARDS.forEach(k => {
     drawGeo();
   });
 });
-function layoutGeo(hasLogs, hasTvd, hasDist) {
+function layoutGeo(hasLogs, hasTvd) {
   const main = $('main'), pane = $('#pane-geo'); pane.style.height = '';
   const top = pane.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop;
   const avail = Math.max(420, main.clientHeight - top - 24);       // main keeps 40px of padding at the bottom, less the pane's -20px margin, less a little slack
   pane.style.height = avail + 'px';
   $('#geoEmpty').hidden = hasLogs || hasTvd; if (!hasLogs && !hasTvd) return;
-  const vis = GEO_CARDS.filter(k => ({ log: hasLogs, tvd: hasTvd, dist: hasDist })[k]), op = geoOpen(vis);
+  const vis = GEO_CARDS.filter(k => ({ log: hasLogs, tvd: hasTvd })[k]), op = geoOpen(vis);
   GEO_CARDS.forEach(k => $('#' + GEO_CARD_ID[k]).classList.toggle('fold', !op.includes(k)));
   const hb = pane.querySelector('.pagehelp'), helpH = hb && hb.offsetParent ? hb.getBoundingClientRect().height + 8 : 0;   // page notes shown by ?
-  const lower = op.filter(k => k !== 'log'), split = op.includes('log') && lower.length > 0;
+  const split = op.length === 2;
   $('#geoSplit').hidden = !split;
   // section heights, each less its title bar and padding; a folded card keeps only its title bar
   const foldH = vis.filter(k => !op.includes(k)).reduce((a, k) => a + $('#' + GEO_CARD_ID[k]).offsetHeight, 0);   // folded bars as drawn (a bar with controls may wrap)
   const room = avail - helpH - 5 * vis.length - foldH - (split ? 16 : 0);   // 16: the divider and the gaps either side
   const ls = !op.includes('log') ? 0 : split ? Math.max(180, Math.min(room - 180, room * GEO.split)) : room;   // neither below 180px
-  const low = room - ls, both = lower.length === 2, d = both ? Math.max(120, Math.round(low * 0.3)) : low;   // distance strip: 30% of the lower share when the TVD chart is open too
   const ov = k => $('#' + GEO_CARD_ID[k] + ' > h4').offsetHeight + 20;   // title bar (taller when its controls wrap) + margins, padding, border
   if (op.includes('log')) GEO.logH = ls - ov('log');
-  if (op.includes('tvd')) GEO.tvdH = Math.max(100, (both ? low - d - 5 : low) - ov('tvd'));
-  if (op.includes('dist')) GEO.distH = Math.max(70, d - ov('dist'));
+  if (op.includes('tvd')) GEO.tvdH = Math.max(100, room - ls - ov('tvd'));
   // an enlarged log or TVD chart (app_layout.js) takes the height of its box instead
   const mx = typeof PMAX !== 'undefined' && PMAX.el;          // PMAX loads after this file
   if (mx && mx.id === 'logPlot') GEO.logH = Math.max(150, mx.clientHeight - 50);
   if (mx && mx.id === 'geoTvd') GEO.tvdH = Math.max(150, mx.clientHeight - 50);
-  if (mx && mx.id === 'geoDist') GEO.distH = Math.max(150, mx.clientHeight - 50);
 }
 function drawGeo() {
   if (!paneOn('geo')) return;
   if (LOGZ.lat) { LOGZ.lat = false; if (LOGZ.lo == null && LOGZ.hi == null && M.survey) LOGZ.lo = geoLateralLo(); }   // well with a seismic section: opens on Entire lateral
   const L = logsOf(state), hasLogs = !!(L && L.curves.some(c => c.trk > 0)), hasTvd = !!(ACT.rows || M.survey);
-  const hasDist = hasTvd && WP.tgtOrder(state.tgtLines).length > 0;
-  $('#logPlot').hidden = !hasLogs; $('#geoTvd').hidden = !hasTvd; $('#geoDist').hidden = !hasDist;
-  layoutGeo(hasLogs, hasTvd, hasDist);
+  $('#logPlot').hidden = !hasLogs; $('#geoTvd').hidden = !hasTvd;
+  layoutGeo(hasLogs, hasTvd); drawTgtWin();
   if (hasLogs) drawLogs();
   else if (hasTvd) {          // no logs: the TVD chart keeps its own zoom (wheel), same LOGZ
     const rows = ACT.rows || M.survey, lo0 = rows[0].md; GEO.full = [lo0, geoHi(rows[rows.length - 1].md, lo0)];
@@ -545,8 +577,7 @@ function geoWheel(e) {
 }
 $('#logTracks').addEventListener('wheel', geoWheel, { passive: false });
 $('#cvGeoTvd').addEventListener('wheel', geoWheel, { passive: false });
-$('#cvGeoDist').addEventListener('wheel', geoWheel, { passive: false });
-attachApHover($('#cvGeoDist'), e => e.currentTarget);
+attachApHover($('#cvTgtDist'), e => e.currentTarget);
 $('#logTopsOn').checked = LOGT.on;
 $('#logTopsOn').onchange = e => { LOGT.on = e.target.checked; try { localStorage.setItem('wellplanner.logTops', LOGT.on ? '1' : '0'); } catch (x) {} drawLogs(); };
 function logChanged() { touchLogs(state); autosave(); renderLogs(); drawGeo(); }
@@ -590,6 +621,7 @@ $('#logCard').addEventListener('change', e => {
 });
 function drawActual() {
   if (paneOn('geo')) drawGeo();
+  drawTgtWin();
   if (!paneOn('actual') || !ACT.rows) return;
   draw2D('apPlan'); draw3D('cvAp3d'); drawApDist();
 }
