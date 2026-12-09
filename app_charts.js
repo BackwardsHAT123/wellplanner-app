@@ -59,6 +59,13 @@ function lineChart(canvasId, o) {
     }
   }); }
   if (o.topsBehind) drawTops();
+  o.series.forEach(s => {                      // composition bands: the area between a series and the band edge below it (s.band), in one colour
+    if (!s.band || s.pts.length < 2) return;
+    g.save(); g.globalAlpha = 0.95; g.fillStyle = s.bandColor; g.beginPath();
+    s.pts.forEach((p, i) => i ? g.lineTo(X(p[0]), Yf(L, p[1])) : g.moveTo(X(p[0]), Yf(L, p[1])));
+    for (let i = s.band.length - 1; i >= 0; i--) g.lineTo(X(s.band[i][0]), Yf(L, s.band[i][1]));
+    g.closePath(); g.fill(); g.restore();
+  });
   o.series.forEach(s => {                      // fill under the curve, coloured by value
     if (!s.fill || s.pts.length < 2) return;
     const r = (s.axis || 'left') === 'right' ? R : L, yb = m.t + ih; g.save(); g.globalAlpha = s.fill.alpha == null ? 0.85 : s.fill.alpha;
@@ -112,7 +119,7 @@ function lineChart(canvasId, o) {
       ss.forEach((s, i) => {                         // axis titles, rotated, one per series in its colour
         g.save();
         g.translate(L ? 11 : w - 14, pos + (L ? -1 : 1) * ws[i] / 2); g.rotate(L ? -Math.PI / 2 : Math.PI / 2);
-        g.fillStyle = s.color; g.textAlign = 'center'; g.font = '600 11px -apple-system,Segoe UI,system-ui,sans-serif';
+        g.fillStyle = s.labelColor || s.color; g.textAlign = 'center'; g.font = '600 11px -apple-system,Segoe UI,system-ui,sans-serif';
         g.fillText(s.label || s.name, 0, 0);
         g.restore();
         pos += (L ? -1 : 1) * (ws[i] + 16);

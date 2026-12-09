@@ -1206,6 +1206,29 @@
   const logDepth = (c, i) => c.md ? c.md[i] : c.d0 + i * c.dstep;
   const logRange = c => c && c.v && c.v.length ? [logDepth(c, 0), logDepth(c, c.v.length - 1)] : null;
   /* points inside [lo, hi], thinned to about maxPts keeping each bucket's min and max so peaks survive */
+  /* Value of a log curve at md: straight line between the two samples around it; null outside the curve or beside a gap. */
+  function logValueAt(c, md) {
+    const n = c.v.length; if (!n) return null;
+    let i;
+    if (c.md) { let a = 0, b = n - 1; if (md < c.md[0] || md > c.md[b]) return null; while (b - a > 1) { const k = (a + b) >> 1; if (c.md[k] <= md) a = k; else b = k; } i = a; }
+    else { const f = (md - c.d0) / c.dstep; if (f < -1e-9 || f > n - 1 + 1e-9) return null; i = Math.max(0, Math.min(n - 2, Math.floor(f))); }
+    const j = Math.min(n - 1, i + 1), v0 = c.v[i], v1 = c.v[j]; if (md === logDepth(c, j)) return v1; if (v0 === null) return null; if (v1 === null) return md === logDepth(c, i) ? v0 : null;
+    const d0 = logDepth(c, i), d1 = logDepth(c, j); if (md === d0) return v0; return j === i || d1 === d0 ? v0 : v0 + (v1 - v0) * (md - d0) / (d1 - d0);
+  }
+  /* Composition bands (gas fractions piled up from the axis): curves given innermost first, sampled on one depth grid between lo and
+   * hi (at most maxPts samples). cum[k][i] = sum of curves 0..k at md[i]; a gap in one curve counts as 0, and a depth where all
+   * are missing is left out. */
+  function stackBands(curves, lo, hi, maxPts) {
+    const rg = curves.map(logRange).filter(Boolean); if (!rg.length) return { md: [], cum: curves.map(() => []) };
+    const a = Math.max(lo, Math.min(...rg.map(r => r[0]))), b = Math.min(hi, Math.max(...rg.map(r => r[1])));
+    const out = { md: [], cum: curves.map(() => []) }; if (!(b > a)) return out;
+    const step = Math.max(1, (b - a) / (maxPts || 1500));
+    for (let d = Math.ceil(a / step) * step; d <= b + 1e-9; d += step) {
+      const v = curves.map(c => logValueAt(c, d)); if (v.every(x => x === null)) continue;
+      let s = 0; out.md.push(d); v.forEach((x, k) => { s += x === null ? 0 : x; out.cum[k].push(s); });
+    }
+    return out;
+  }
   function logSeries(c, lo, hi, maxPts) {
     const n = c.v.length, idx = [];
     for (let i = 0; i < n; i++) { if (c.v[i] === null) continue; const d = logDepth(c, i); if (d >= lo && d <= hi) idx.push(i); }
@@ -1489,7 +1512,7 @@
       .concat(s.perfs.slice().reverse()).join(','))).join('\n') + '\n';      // cluster 1 is the deepest, as in the completion table
   }
 
-  const api = { stageShots, parseRanges, formatRanges, stageCsv, parseStages, stageIntervals, parseTgtLines, tgtTvd, tgtOrder, tgtAzimuth, tgtDistance, tgtDistanceCsv, hAlong, hAtMd, seisFit, seisPy, parseTopsText, tdPrep, tdRun, torqueDrag, maxSlideWob, TD_OPS, resolveTops, actualCsv, compactJson, colorAt, inZone, projectAhead, rejoinPlan, parseLAS, parseLogCSV, packLogCurve, logDepth, logRange, logSeries, ringFootage, formationMds, topTvdAt, toolFace, wallSectionRows, parseActualText, tvdCheck, surveyToSections, actualSurvey, planAtMd, planVsActual, ERR_PRESETS, errorModel, sigmaAlong, separationSF, D2R, R2D, norm360, radius, dirVec, buildStations, computeSurvey, geom, solve2D,
+  const api = { stageShots, parseRanges, formatRanges, stageCsv, parseStages, stageIntervals, parseTgtLines, tgtTvd, tgtOrder, tgtAzimuth, tgtDistance, tgtDistanceCsv, hAlong, hAtMd, seisFit, seisPy, parseTopsText, tdPrep, tdRun, torqueDrag, maxSlideWob, TD_OPS, resolveTops, actualCsv, compactJson, colorAt, inZone, projectAhead, rejoinPlan, parseLAS, parseLogCSV, packLogCurve, logDepth, logRange, logSeries, logValueAt, stackBands, ringFootage, formationMds, topTvdAt, toolFace, wallSectionRows, parseActualText, tvdCheck, surveyToSections, actualSurvey, planAtMd, planVsActual, ERR_PRESETS, errorModel, sigmaAlong, separationSF, D2R, R2D, norm360, radius, dirVec, buildStations, computeSurvey, geom, solve2D,
     plssName, ptRingDist, sectionsNear, insetRing, ptInRing, pathFootage,
     planFromTargets, lateralSections, offsetGround, lastAtSection, parseSurveyText, separation, ptSegDist, padSlot, padSlots, spaceLaterals,
     CRS, FT_PER_M, toGrid, toLatLon, convergence, parsePair };

@@ -114,7 +114,19 @@ function drawProfile() {
     if (bd.strip) { profStages(g, bd, along, ribbon, XM, YM, md0, md1, ink, muted); return; }
     if (bd.tracers) { profTracerRows(g, bd, along, ribbon, XM, YM, md0, md1); return; }
     const H = bd.bot - bd.top;
-    const drawn = bd.cs.map(c => {
+    const stk = bd.cs.filter(c => c.stack > 0).sort((p, q) => p.stack - q.stack);
+    if (stk.length) {      // composition bands piled up from the lower edge of the track, each in its colour, outlined
+      const sb = WP.stackBands(stk, a, b, Math.max(400, Math.round(iw * 1.5))), sc = (stk.find(c => c.scale) || {}).scale || {}, num = v => v != null && v !== '' && isFinite(+v);
+      const lo = num(sc.min) ? +sc.min : 0, hi = num(sc.max) ? +sc.max : 100, f = v => { const u = Math.max(0, Math.min(1, (v - lo) / (hi - lo || 1))); return sc.rev ? 1 - u : u; };
+      const yAt = (i, v) => YM(sb.md[i]) + bd.bot - f(v) * H;
+      stk.forEach((c, k) => { if (sb.md.length < 2) return;
+        g.fillStyle = logColor(c, profCurves().indexOf(c)); g.beginPath();
+        sb.md.forEach((m, i) => i ? g.lineTo(XM(m), yAt(i, sb.cum[k][i])) : g.moveTo(XM(m), yAt(i, sb.cum[k][i])));
+        for (let i = sb.md.length - 1; i >= 0; i--) g.lineTo(XM(sb.md[i]), yAt(i, k ? sb.cum[k - 1][i] : lo));
+        g.closePath(); g.fill();
+        g.strokeStyle = ink; g.lineWidth = 1; g.beginPath(); sb.md.forEach((m, i) => i ? g.lineTo(XM(m), yAt(i, sb.cum[k][i])) : g.moveTo(XM(m), yAt(i, sb.cum[k][i]))); g.stroke(); });
+    }
+    const drawn = bd.cs.filter(c => !(c.stack > 0)).map(c => {
       const sc = profScale(c), pts = WP.logSeries(c, a, b, Math.max(400, Math.round(iw * 1.5)));
       return { c, pts, xy: pts.map(p => [XM(p[0]), YM(p[0]) + bd.bot - sc.f(p[1]) * H, p[1]]) };      // values rise up the page on both sides of the wellbore
     }).filter(d => d.pts.length > 1);
@@ -145,11 +157,12 @@ function drawProfile() {
   // track names and axis ranges just past the landing (or the left edge once past it), where the wellbore has flattened out
   if (base.length) B.bands.forEach(bd => {
     const tv = v => fmt(v, Math.abs(v) < 10 ? 1 : 0);
-    const items = !bd.cs ? [[bd.strip ? 'Stages' : 'Tracers', ink]] : bd.cs.map(c => { const sc = profScale(c); return [`${c.name}  ${tv(sc.lo)}–${tv(sc.hi)}${sc.log ? ' log' : ''}`, logColor(c, profCurves().indexOf(c))]; });
+    const items = !bd.cs ? [[bd.strip ? 'Stages' : 'Tracers', ink]] : bd.cs.map(c => { const sc = profScale(c); return [c.stack > 0 ? c.name : `${c.name}  ${tv(sc.lo)}–${tv(sc.hi)}${sc.log ? ' log' : ''}`, logColor(c, profCurves().indexOf(c)), c.stack > 0]; });
     const md = Math.max(a, Math.min(b, Math.max(profAt(P.x, mds, x0 + 4 / kx), P.from + 500)));
     let x = Math.max(XM(md), m.l) + 4; const y = YM(md) + bd.top + 2;
-    items.forEach(([tx, col]) => { const tw = g.measureText(tx).width + 8;
-      g.fillStyle = panel; g.globalAlpha = 0.85; g.fillRect(x, y, tw, 14); g.globalAlpha = 1; g.fillStyle = col; g.textAlign = 'left'; g.fillText(tx, x + 4, y + 11); x += tw + 6; });
+    const dark = col => { const q = (col[0] === '#' ? [1, 3, 5].map(k => parseInt(col.slice(k, k + 2), 16)) : (col.match(/[\d.]+/g) || [128, 128, 128]).slice(0, 3).map(Number)); return q[0] * 0.3 + q[1] * 0.59 + q[2] * 0.11 < 140; };
+    items.forEach(([tx, col, chip]) => { const tw = g.measureText(tx).width + 8;      // a stacked band names itself on a chip of its own colour
+      g.fillStyle = chip ? col : panel; g.globalAlpha = chip ? 1 : 0.85; g.fillRect(x, y, tw, 14); g.globalAlpha = 1; g.fillStyle = chip ? (dark(col) ? '#fff' : '#222') : col; g.textAlign = 'left'; g.fillText(tx, x + 4, y + 11); x += tw + 6; });
   });
   g.restore();
   g.strokeStyle = css('--line'); g.strokeRect(m.l + 0.5, m.t + 0.5, iw, ih);
@@ -300,6 +313,7 @@ $('#profTops').onchange = e => profSet('tops', e.target.checked);
 $('#profMap').onchange = e => profSet('map', e.target.checked);
 $('#profStrip').onchange = e => profSet('strip', e.target.value);
 $('#bProfAdd').onclick = () => profSetTracks(t => t.push({ curve: '', side: 'above', h: 70 }));
+$('#bProfGas').onclick = () => { const n = gasStackSetup(); $('#profGasMsg').textContent = n ? '' : 'Needs at least two of C1, C2, C3, C4 plus and Other fraction curves loaded (names like C1_FRACTION).'; if (n) profSetTracks(t => t.push({ curve: n[0], more: n.slice(1), side: 'above', h: 90 })); };
 $('#bProfReset').onclick = () => profSet('tracks', profDefTracks());
 $('#profTracks').addEventListener('change', e => {
   const row = e.target.closest('[data-tr]'), k = e.target.dataset.k; if (!row || !k) return;

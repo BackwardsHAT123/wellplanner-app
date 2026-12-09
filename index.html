@@ -688,7 +688,7 @@ td.bad{color:var(--warn);font-weight:700}
       <h3 id="logHead" style="cursor:pointer;user-select:none;margin-bottom:0" role="button" tabindex="0" aria-expanded="true"><span id="logArrow" style="display:inline-block;width:10px">▾</span>Well logs <span class="grow"></span><span id="logCount" style="font-weight:400;text-transform:none;letter-spacing:0"></span></h3>
       <div id="logBody" style="margin-top:8px">
       <div class="toolbar">
-        <button id="bLogFile" title="LAS file, or a CSV with a Measured Depth column (several logs stacked one below another are fine)">Import LAS / CSV…</button><input type="file" id="logFile" accept=".las,.LAS,.csv,.CSV,.txt,text/*" hidden>
+        <button id="bLogFile" title="LAS file, or a CSV with a Measured Depth column (several logs stacked one below another are fine)">Import LAS / CSV…</button><button id="bLogGas" title="Stack the C1, C2, C3, C4+ and Other gas fractions as red bands on one track, with total gas as a line">Gas composition</button><input type="file" id="logFile" accept=".las,.LAS,.csv,.CSV,.txt,text/*" hidden>
         <button id="bLogClear" class="ghost">Remove all logs</button>
       </div>
       <div id="logPick" hidden></div>
@@ -725,7 +725,7 @@ td.bad{color:var(--warn);font-weight:700}
   <div class="phead"><h2>Profile display</h2><span class="grow"></span><button class="small ghost phelp" title="Show or hide the explanations in this panel" aria-label="Help for Profile display">?</button><button class="small ghost pclose" title="Close (Esc)" aria-label="Close Profile display">✕</button></div>
   <div class="pbody">
     <div class="card hint help" style="margin-top:0">Each track shows one or more log curves (+ Curve on this track), below or above the wellbore, each on its own scale; tracks are listed from the wellbore outward on each side. Gamma in track 1 is colour filled above the curve. Import logs under Well logs on the Geosteering page. Scale… and Fill… change the curve itself, so Geosteering shows the same.</div>
-    <div class="card"><h3>Log tracks</h3><div id="profTracks"></div><div class="toolbar" style="margin-top:8px"><button class="small" id="bProfAdd">Add track</button><button class="small ghost" id="bProfReset">GR below, gas and MSE above</button></div></div>
+    <div class="card"><h3>Log tracks</h3><div id="profTracks"></div><div class="toolbar" style="margin-top:8px"><button class="small" id="bProfAdd">Add track</button><button class="small ghost" id="bProfReset">GR below, gas and MSE above</button><button class="small" id="bProfGas" title="Gas fractions stacked as red bands with total gas as a line">Add gas composition track</button></div><div class="hint" id="profGasMsg" style="margin:6px 0 0"></div></div>
     <div class="card"><h3>Show</h3><div class="chkcol"><label class="chk"><input type="checkbox" id="profTops"><span>Formation tops</span></label><label class="chk"><input type="checkbox" id="profMap"><span>Map in the upper right</span></label></div>
       <label class="f" style="margin-top:6px">Stage strip<select id="profStrip"><option value="above">Above the wellbore</option><option value="below">Below the wellbore</option></select></label></div>
     <div class="card"><h3>Stages and perforations</h3><div class="hint" id="profStageInfo" style="margin:0 0 6px"></div><button class="small" id="bProfStages2">Stages…</button></div>
@@ -980,23 +980,23 @@ td.bad{color:var(--warn);font-weight:700}
   <canvas id="cvTgtDist" style="cursor:crosshair"></canvas>
   <div class="hint help" style="margin:2px 4px 0;font-size:12px">Mouse wheel zooms the MD axis, Shift + wheel pans, double-click shows it all. Solid = actual survey, dashed = projection to the bit. Shaded band = the line's window; dashed magenta = a newer target line takes over.</div>
 </div>
-<script src="core.js?v=430794695b"></script>
+<script src="core.js?v=6bd54b4f57"></script>
 <script src="assets/wall_logo.js"></script>
-<script src="app_main.js?v=430794695b"></script>
-<script src="app_uncertainty.js?v=430794695b"></script>
-<script src="app_3d.js?v=430794695b"></script>
-<script src="app_charts.js?v=430794695b"></script>
-<script src="app_logs.js?v=430794695b"></script>
-<script src="app_seismic.js?v=430794695b"></script>
-<script src="app_profile.js?v=430794695b"></script>
-<script src="app_stages.js?v=430794695b"></script>
-<script src="app_wall.js?v=430794695b"></script>
-<script src="app_versions.js?v=430794695b"></script>
-<script src="app_td.js?v=430794695b"></script>
-<script src="app_project.js?v=430794695b"></script>
-<script src="app_layout.js?v=430794695b"></script>
-<script src="app_library.js?v=430794695b"></script>
-<script src="app_sync.js?v=430794695b"></script>
+<script src="app_main.js?v=6bd54b4f57"></script>
+<script src="app_uncertainty.js?v=6bd54b4f57"></script>
+<script src="app_3d.js?v=6bd54b4f57"></script>
+<script src="app_charts.js?v=6bd54b4f57"></script>
+<script src="app_logs.js?v=6bd54b4f57"></script>
+<script src="app_seismic.js?v=6bd54b4f57"></script>
+<script src="app_profile.js?v=6bd54b4f57"></script>
+<script src="app_stages.js?v=6bd54b4f57"></script>
+<script src="app_wall.js?v=6bd54b4f57"></script>
+<script src="app_versions.js?v=6bd54b4f57"></script>
+<script src="app_td.js?v=6bd54b4f57"></script>
+<script src="app_project.js?v=6bd54b4f57"></script>
+<script src="app_layout.js?v=6bd54b4f57"></script>
+<script src="app_library.js?v=6bd54b4f57"></script>
+<script src="app_sync.js?v=6bd54b4f57"></script>
 
 </body>
 </html>

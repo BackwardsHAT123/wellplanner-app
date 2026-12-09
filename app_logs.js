@@ -19,6 +19,7 @@ const logGroup = name => LOG_DEF.findIndex(d => d[0].test(String(name).trim()));
 function defaultScale(c) { const g = logGroup(c.name); return g === 0 ? { min: 0, max: 200 } : g === 1 ? { min: 100, max: null, log: true } : null; }
 const LOG_RED = '#e53935';
 function logColor(c, i) {                     // own colour if set; else GR follows the theme ink (black in light mode, white in dark), TG is red, the rest use the palette
+  if (c.color === 'ink') return css('--ink');   // follows the theme, like gamma
   if (c.color) return c.color;
   const g = logGroup(c.name); if (g === 0) return css('--ink'); if (g === 1) return LOG_RED;
   const p = logColors(); return p[i % p.length];
@@ -80,9 +81,16 @@ function drawLogs() {
   const topMarks = LOGT.on && state.tops ? WP.formationMds(topsEff(), ACT.rows || M.survey, state.surface).filter(t => t.md !== null && t.md >= lo && t.md <= hi).map(t => ({ x: t.md, name: t.name })) : [];
   const anyRight = tr.some(t => cs.filter(c => c.trk === t).length > 1);
   tr.forEach((t, i) => {
-    const own = cs.filter(c => c.trk === t);
-    lineChart('cvLog' + i, { padRight: anyRight, tops: topMarks, topsBehind: hi - lo > GEO_TOPS_OVER, topLabels: i === 0, xl: 'Measured depth (ft)', hideX: i < tr.length - 1, right: own.length > 1, xrange: [lo, hi], vlines: LOGZ.mode === 2 ? [{ x: LOGZ.start, color: css('--accent') }] : [], dropLines: true, axisLabels: true, cursorTop: i === 0, cursor: ACT.hov ? ACT.hov.md : null,
-      series: own.map((c, k) => ({ name: c.name + (c.unit ? ' (' + c.unit + ')' : ''), label: c.name, color: logColor(c, L.curves.indexOf(c)), axis: k === 1 ? 'right' : 'left', scale: c.scale || defaultScale(c), fill: c.fill && c.fill.on ? c.fill : null, pts: WP.logSeries(c, lo, hi, 1500) })) });
+    const own = cs.filter(c => c.trk === t), stk = own.filter(c => c.stack > 0).sort((a, b) => a.stack - b.stack), rest = own.filter(c => !(c.stack > 0));
+    const ss = [];
+    if (stk.length) {          // stacked curves (gas composition) piled up from the left axis, the rest on the right axis
+      const sb = WP.stackBands(stk, lo, hi, 1500), sc = (stk.find(c => c.scale) || {}).scale || { min: 0, max: 100 };
+      stk.forEach((c, k) => { const pts = sb.md.map((m, j) => [m, sb.cum[k][j]]);
+        ss.push({ name: c.name, label: c.name, color: css('--ink'), labelColor: logColor(c, L.curves.indexOf(c)), bandColor: logColor(c, L.curves.indexOf(c)), width: 1, noLegend: true, scale: sc, pts, band: k ? sb.md.map((m, j) => [m, sb.cum[k - 1][j]]) : sb.md.map(m => [m, 0]) }); });
+    }
+    rest.forEach((c, k) => ss.push({ name: c.name + (c.unit ? ' (' + c.unit + ')' : ''), label: c.name, color: logColor(c, L.curves.indexOf(c)), axis: stk.length || k === 1 ? 'right' : 'left', scale: c.scale || defaultScale(c), fill: c.fill && c.fill.on ? c.fill : null, pts: WP.logSeries(c, lo, hi, 1500) }));
+    lineChart('cvLog' + i, { padRight: anyRight, tops: topMarks, topsBehind: hi - lo > GEO_TOPS_OVER, topLabels: i === 0, xl: 'Measured depth (ft)', hideX: i < tr.length - 1, right: rest.length > 1 || (stk.length > 0 && rest.length > 0), xrange: [lo, hi], vlines: LOGZ.mode === 2 ? [{ x: LOGZ.start, color: css('--accent') }] : [], dropLines: true, axisLabels: true, cursorTop: i === 0, cursor: ACT.hov ? ACT.hov.md : null,
+      series: ss });
   });
   drawGeoTvd(lo, hi, anyRight);
 }
@@ -92,7 +100,7 @@ function fillCss(f, w, lo, hi) {            // CSS gradient of a colour ramp, sp
   return 'linear-gradient(to right,' + st.map(s => `${s.c} ${Math.max(0, Math.min(100, (s.v - a) / sp * 100)).toFixed(1)}%`).join(',') + ')';
 }
 function openScaleEditor(idx) {
-  const cv = logsOf(state).curves[idx], snap = JSON.stringify([cv.scale || null, cv.color || null]), sc = cv.scale || (cv.scale = defaultScale(cv) || {});
+  const cv = logsOf(state).curves[idx], snap = JSON.stringify([cv.scale || null, cv.color || null, cv.stack || 0]), sc = cv.scale || (cv.scale = defaultScale(cv) || {});
   const ov = document.createElement('div');
   ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000;display:flex;align-items:center;justify-content:center;padding:16px';
   ov.innerHTML = `<div style="background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:16px 18px;max-width:420px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.4)">
@@ -100,18 +108,20 @@ function openScaleEditor(idx) {
     <div class="hint" style="margin:0 0 8px">Leave a limit blank for automatic. If two curves share a track, the first sets the left axis and the second the right axis.</div>
     <div class="g2"><label class="f">Axis minimum<input type="number" step="any" id="scMin"></label><label class="f">Axis maximum<input type="number" step="any" id="scMax"></label></div>
     <div class="chkcol" style="margin-top:8px"><label class="chk"><input type="checkbox" id="scLog"><span>Logarithmic scale (values of zero or less sit at the bottom)</span></label><label class="chk"><input type="checkbox" id="scRev"><span>Reverse the axis (larger values lower down)</span></label></div>
+    <label class="f" style="margin-top:8px">Stack position (0 = not stacked)<input type="number" min="0" step="1" id="scStk"></label><div class="hint" style="margin:2px 0 0">Curves on the same track with a stack position are drawn as bands piling up from the axis (gas fractions): 1 sits against the axis, then 2, 3 and so on, each in its line colour.</div>
     <div style="display:flex;gap:10px;align-items:center;margin-top:10px;font-size:14px"><span>Line colour</span><input type="color" id="scCol" style="width:44px;height:30px;padding:0"><button class="small" id="scColDef">Use default</button></div>
     <div class="toolbar" style="margin-top:12px"><span class="grow"></span><button id="scCancel">Cancel</button><button class="primary" id="scDone">Done</button></div></div>`;
   document.body.appendChild(ov);
   const $e = q => ov.querySelector(q), live = () => { touchLogs(state); autosave(); renderLogs(); drawGeo(); renderProfile(); };
   $e('#scMin').value = sc.min != null ? sc.min : ''; $e('#scMax').value = sc.max != null ? sc.max : ''; $e('#scLog').checked = !!sc.log; $e('#scRev').checked = !!sc.rev;
   const curCol = () => { const c = logColor(cv, idx); return /^#[0-9a-f]{6}$/i.test(c) ? c : '#' + (c.match(/\d+/g) || [128, 128, 128]).slice(0, 3).map(x => (+x).toString(16).padStart(2, '0')).join(''); };
-  $e('#scCol').value = curCol();
+  $e('#scCol').value = curCol(); $e('#scStk').value = cv.stack || 0;
+  $e('#scStk').oninput = e => { const n = Math.round(+e.target.value); if (n > 0) cv.stack = n; else delete cv.stack; live(); };
   const read = () => { const n = id => { const v = parseFloat($e(id).value); return isFinite(v) ? v : null; }; sc.min = n('#scMin'); sc.max = n('#scMax'); sc.log = $e('#scLog').checked; sc.rev = $e('#scRev').checked; live(); };
   ['#scMin', '#scMax'].forEach(q => $e(q).oninput = read); ['#scLog', '#scRev'].forEach(q => $e(q).onchange = read);
   $e('#scCol').oninput = e => { cv.color = e.target.value; live(); };
   $e('#scColDef').onclick = () => { delete cv.color; $e('#scCol').value = curCol(); live(); };
-  $e('#scCancel').onclick = () => { const o = JSON.parse(snap); if (o[0]) cv.scale = o[0]; else delete cv.scale; if (o[1]) cv.color = o[1]; else delete cv.color; ov.remove(); live(); };
+  $e('#scCancel').onclick = () => { const o = JSON.parse(snap); if (o[0]) cv.scale = o[0]; else delete cv.scale; if (o[1]) cv.color = o[1]; else delete cv.color; if (o[2]) cv.stack = o[2]; else delete cv.stack; ov.remove(); live(); };
   $e('#scDone').onclick = () => { if (sc.min == null && sc.max == null && !sc.log && !sc.rev && !defaultScale(cv)) delete cv.scale; ov.remove(); live(); };   // a curve with a default keeps an empty (automatic) scale, so clearing it does not snap back
 }
 function openFillEditor(idx) {
@@ -583,6 +593,22 @@ $('#cvGeoTvd').addEventListener('wheel', geoWheel, { passive: false });
 attachApHover($('#cvTgtDist'), e => e.currentTarget);
 $('#logTopsOn').checked = LOGT.on;
 $('#logTopsOn').onchange = e => { LOGT.on = e.target.checked; try { localStorage.setItem('wellplanner.logTops', LOGT.on ? '1' : '0'); } catch (x) {} drawLogs(); };
+/* Gas composition: C1..C4+ and Other fractions as bands piling up from the left (Other against the axis, C1 outermost) in the reds, with
+ * normalised total gas as a black line on its own axis, all on one track. Finds the curves by name (C1_FRACTION, C4_PLUS_FRACTION,
+ * OTHER_GAS_FRACTION, TG_NORMALIZED, with or without "[%]" after them), sets them up and returns their names (stack first, then total
+ * gas), or null when fewer than two fractions are loaded. */
+const GAS_STACK = [[/^other(_?gas)?(_?fraction)?$/i, '#5c0f0f'], [/^c4(_?plus|\+)?(_?fraction)?$/i, '#8b0000'], [/^c3(_?fraction)?$/i, '#e00000'], [/^c2(_?fraction)?$/i, '#ff6b6b'], [/^c1(_?fraction)?$/i, '#ffb8b8']];
+function gasStackSetup() {
+  const L = logsOf(state), cs = L ? L.curves : [], base = c => String(c.name).replace(/\s*[\[(].*$/, '').trim();
+  const st = GAS_STACK.map(([re, col]) => ({ c: cs.find(c => re.test(base(c))), col })).filter(x => x.c), tg = cs.find(c => /^tg_?norm(alized)?$/i.test(base(c)));
+  if (st.length < 2) return null;
+  const trk = (st.map(x => x.c.trk).find(t => t > 0)) || (tg && tg.trk > 0 ? tg.trk : 2);
+  GAS_STACK.forEach(([re], k) => { const x = st.find(s => s.c === cs.find(c => re.test(base(c)))); if (!x) return;
+    Object.assign(x.c, { trk, stack: k + 1, color: x.col, scale: { min: 0, max: 100 } }); delete x.c.fill; });
+  if (tg) { Object.assign(tg, { trk, color: 'ink', scale: { min: 0 } }); delete tg.stack; delete tg.fill; }
+  logChanged();
+  return st.sort((a, b) => a.c.stack - b.c.stack).map(x => x.c.name).concat(tg ? [tg.name] : []);
+}
 function logChanged() { touchLogs(state); autosave(); renderLogs(); drawGeo(); }
 $('#bLogFile').onclick = () => $('#logFile').click();
 $('#logFile').onchange = async e => {
@@ -593,6 +619,7 @@ $('#logFile').onchange = async e => {
 };
 $('#logCard').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'bLogGas') { logMsg(gasStackSetup() ? 'Gas composition set up on one track: fractions as bands (Other against the axis, C1 outermost), total gas as a line. Scale… on a curve changes its colour or stack position.' : 'Needs at least two of C1, C2, C3, C4 plus and Other fraction curves loaded (names like C1_FRACTION).'); return; }
   if (b.id === 'bLogCancel') { LOG.pending = null; renderLogPick(); return; }
   if (b.id === 'bLogAll' || b.id === 'bLogNone') { $$('#logPick [data-lp]').forEach(c => { c.checked = b.id === 'bLogAll'; }); return; }
   if (b.id === 'bLogClear') { if (confirm('Remove all well logs from this well?')) { const S = logsOf(state) && logsOf(state).seis; setLogs(state, S ? { curves: [], seis: S } : null); logChanged(); logMsg(''); } return; }   // the seismic section stays
@@ -811,7 +838,7 @@ const geoClone = v => v == null ? null : JSON.parse(JSON.stringify(v));
 function geoPreTake(name) {
   const L = logsOf(state), cs = L ? L.curves : [];
   return { name, split: Math.round(GEO.split * 1000) / 1000, fold: Object.assign({}, GEO.fold), logTops: LOGT.on, geoMap: state.geoMap !== false, geoCurve: state.geoCurve || null, curveAlpha: geoCurveAlpha(),
-    curves: cs.map(c => ({ name: c.name, trk: c.trk | 0, scale: geoClone(c.scale), color: c.color || null, fill: geoClone(c.fill) })) };
+    curves: cs.map(c => ({ name: c.name, trk: c.trk | 0, scale: geoClone(c.scale), color: c.color || null, fill: geoClone(c.fill), stack: c.stack || 0 })) };
 }
 /* The preset entry for a curve: same name (any case), else the same kind (gamma, total gas, ROP, MSE). */
 function geoPreMatch(p, name) {
@@ -823,6 +850,7 @@ function geoPreSet(c, m) {
   c.trk = m.trk | 0;
   if (m.scale) c.scale = geoClone(m.scale); else delete c.scale;
   if (m.color) c.color = m.color; else delete c.color;
+  if (m.stack > 0) c.stack = m.stack; else delete c.stack;
   if (m.fill) c.fill = geoClone(m.fill); else delete c.fill;
 }
 /* Applies a preset to the open well: every curve (unknown ones hidden), the curve on path, switches and the height split. */
