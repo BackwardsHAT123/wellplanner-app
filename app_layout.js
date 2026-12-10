@@ -77,6 +77,10 @@ $$('main .plot > h4').forEach(h => {
 });
 function placeMaxPlot() {
   const p = PMAX.el; if (!p) return;
+  // phone held sideways: the screen is short, so the enlarged plot covers everything (header, rail, KPIs) edge to edge
+  const full = matchMedia('(orientation: landscape) and (max-height: 500px)').matches;
+  p.classList.toggle('maxfull', full);
+  if (full) { Object.assign(p.style, { top: '0px', left: '0px', width: innerWidth + 'px', height: innerHeight + 'px' }); return; }
   const m = $('main').getBoundingClientRect(), bar = $('main .stickytop').getBoundingClientRect();
   const top = Math.max(m.top, bar.bottom) + 6, sb = $('main').offsetWidth - $('main').clientWidth;   // keep clear of main's scrollbar
   Object.assign(p.style, { top: top + 'px', left: (m.left + 12) + 'px', width: Math.max(200, m.width - sb - 24) + 'px', height: Math.max(200, innerHeight - top - 12) + 'px' });
@@ -84,7 +88,7 @@ function placeMaxPlot() {
 function setMaxPlot(plot) {
   if (PMAX.el === plot) return;
   if (PMAX.el) {
-    const old = PMAX.el; old.classList.toggle('max', false); old.style.cssText = PMAX.style;
+    const old = PMAX.el; old.classList.remove('max', 'maxfull'); old.style.cssText = PMAX.style;
     const b = old.querySelector('.pmax'); b.title = 'Enlarge to fill the chart area'; b.setAttribute('aria-label', b.title);
     PMAX.el = null;
   }
@@ -100,6 +104,7 @@ $('main').addEventListener('click', e => {
   const p = b.closest('.plot'); setMaxPlot(PMAX.el === p ? null : p);
 });
 new ResizeObserver(() => { if (PMAX.el) { placeMaxPlot(); later(drawAll); } }).observe($('main'));
+window.addEventListener('orientationchange', () => { if (PMAX.el) later(() => { placeMaxPlot(); drawAll(); }); });
 window.addEventListener('resize', () => { if (PMAX.el) placeMaxPlot(); });
 
 /* module tabs (the tab click itself is handled in app_project.js) */
