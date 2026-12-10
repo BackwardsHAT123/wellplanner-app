@@ -14,7 +14,7 @@ const SYNC_SETTINGS = [
   ['wellplanner.setback', 'Section setback'], ['wellplanner.sections', 'Show PLSS sections'], ['wellplanner.secOnly', 'Only crossed sections'],
   ['wellplanner.names', 'Well names on plots'], ['wellplanner.logTops', 'Tops on the log tracks'], ['wellplanner.verOverlay', 'Version overlays'],
   ['wellplanner.stoTrue', 'State wells: true north azimuths'], ['wellplanner.wallLogo', 'Wall plot logo'],
-  ['wellplanner.geoPresets', 'Geosteering display presets'], ['wellplanner.geoSplit', 'Geosteering logs / TVD chart height split']];
+  ['wellplanner.geoPresets', 'Geosteering display presets'], ['wellplanner.fillPresets', 'Log fill colour-bar presets'], ['wellplanner.geoSplit', 'Geosteering logs / TVD chart height split']];
 
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} };

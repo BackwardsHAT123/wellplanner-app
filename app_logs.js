@@ -8,9 +8,22 @@ const LOGT = { on: true };
 try { LOGT.on = localStorage.getItem('wellplanner.logTops') !== '0'; } catch (e) {}
 const LOGZ = { mode: 0, start: null, lo: null, hi: null, lat: false };   // lat: switch to Entire lateral at the next draw   // zoom: mode 0 off, 1 waiting for the start click, 2 waiting for the end click
 const LOG_DEF = [[/^(gr|gamma|gamma_?ray|gam|gr_?[a-z0-9]*)$/i, 1], [/^(tg|total_?gas|tgas|gas_?total)$/i, 2], [/^rop[a-z0-9_]*$/i, 3], [/\bmse\b|^mse/i, 4]];
-const GR_STOPS = () => [{ v: 55, c: '#ffe94d' }, { v: 65, c: '#ffe94d' }, { v: 90, c: '#a8e6a1' }, { v: 105, c: '#8e44ad' }];
-function defaultFill(c, g) {                  // gamma ray gets the lithology ramp; other curves a plain two-colour ramp across their own range
+/* Colour bars for log fills: built in here, plus the ones saved from the Fill… editor (wellplanner.fillPresets). `auto` curves get one
+ * when imported (and on Reset to default). */
+const GR_STOPS = () => [{ v: 55, c: '#ff8040' }, { v: 68, c: '#ffe94d' }, { v: 90, c: '#a8e6a1' }, { v: 105, c: '#0080ff' }, { v: 115, c: '#8e44ad' }];
+const FILL_BUILTIN = [
+  { name: 'Gamma ray (current set-up)', stops: GR_STOPS },
+  { name: 'Gamma ray (Dilts 21-12-13 set-up)', stops: () => [{ v: 55, c: '#ffc524' }, { v: 68, c: '#ffe94d' }, { v: 85, c: '#94e48b' }, { v: 95, c: '#0581f5' }, { v: 115, c: '#8e44ad' }] },
+  { name: 'RockMSE colour index (10K to 180K psi)', auto: /rock_?mse/i, stops: () => [[10000, '#ff0000'], [24400, '#ff6500'], [41600, '#ffe800'], [59000, '#93c900'], [76300, '#0e8600'], [93600, '#00b770'], [110800, '#00faf6'], [128200, '#0086ff'], [145500, '#0000ff'], [162700, '#7b00ff'], [180000, '#ff00ff']].map(([v, c]) => ({ v, c })) },
+  { name: 'Total gas (white to red)', stops: () => [{ v: 100, c: '#ffffff' }, { v: 1500, c: '#ff8080' }, { v: 3000, c: '#ff0000' }] },
+  { name: 'Total gas (Dilts 21-12-13 set-up)', stops: () => [{ v: 100, c: '#fbacac' }, { v: 2500, c: '#fc0303' }] }];
+const FILL_KEY = 'wellplanner.fillPresets';
+const fillUser = () => { try { const l = JSON.parse(localStorage.getItem(FILL_KEY)); if (Array.isArray(l)) return l; } catch (e) {} return []; };
+const fillAll = () => FILL_BUILTIN.map(p => ({ name: p.name, stops: p.stops(), builtin: true, auto: p.auto })).concat(fillUser());
+const fillPresetFor = name => FILL_BUILTIN.find(p => p.auto && p.auto.test(String(name).trim()));
+function defaultFill(c, g) {                  // gamma ray and RockMSE get their colour bars; other curves a plain two-colour ramp across their own range
   if (g === 0) return { on: true, alpha: 0.85, stops: GR_STOPS() };
+  const p = fillPresetFor(c.name); if (p) return { on: true, alpha: 0.85, stops: p.stops() };
   const v = c.v.filter(x => x !== null).sort((a, b) => a - b), lo = v[Math.floor(v.length * 0.05)] || 0, hi = v[Math.floor(v.length * 0.95)] || lo + 1;
   return { on: true, alpha: 0.85, stops: [{ v: +lo.toFixed(2), c: '#ffe94d' }, { v: +(hi > lo ? hi : lo + 1).toFixed(2), c: '#8e44ad' }] };
 }
@@ -133,6 +146,7 @@ function openFillEditor(idx) {
   ov.innerHTML = `<div style="background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:16px 18px;max-width:520px;width:100%;max-height:90vh;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.4)">
     <h3 style="margin:0 0 8px">Colour fill · ${esc(cv.name)}${cv.unit ? ' (' + esc(cv.unit) + ')' : ''}</h3>
     <label class="chk"><input type="checkbox" id="feOn"><span>Fill under the curve</span></label>
+    <div style="display:flex;gap:6px;align-items:center;margin-top:8px"><select id="fePre" style="flex:1;min-width:0"></select><button class="small" id="feSavePre" title="Keep this colour bar for other curves">Save as…</button><button class="small ghost" id="feDelPre">Delete</button></div>
     <div style="margin:10px 0 2px;font-size:14px;color:var(--muted)">Colour bar · click it to add a marker at that value</div>
     <div id="feBar" style="position:relative;height:30px;border-radius:6px;border:1px solid var(--line);cursor:copy"></div>
     <div id="feMarks" style="position:relative;height:16px"></div>
@@ -152,6 +166,12 @@ function openFillEditor(idx) {
     bar();
   }
   const sync = () => { $e('#feOn').checked = !!f.on; $e('#feAlpha').value = f.alpha == null ? 0.85 : f.alpha; $e('#feAlphaV').textContent = Math.round((f.alpha == null ? 0.85 : f.alpha) * 100) + '%'; rows(); live(); };
+  const pres = () => fillAll(), preFill = sel => { $e('#fePre').innerHTML = '<option value="">Colour bar presets…</option>' + pres().map((p, i) => `<option value="${i}">${esc(p.name)}${p.builtin ? '' : ' (mine)'}</option>`).join(''); if (sel != null) $e('#fePre').value = sel; $e('#feDelPre').disabled = !(sel != null && sel !== '' && !pres()[+sel].builtin); };
+  preFill();
+  $e('#fePre').onchange = e => { const p = pres()[+e.target.value]; preFill(e.target.value); if (!p) return; f.stops = JSON.parse(JSON.stringify(p.stops)); f.on = true; sync(); };
+  $e('#feSavePre').onclick = () => { const name = (prompt('Name for this colour bar?') || '').trim(); if (!name) return; const u = fillUser().filter(p => p.name !== name); u.push({ name, stops: JSON.parse(JSON.stringify(f.stops)) });
+    try { localStorage.setItem(FILL_KEY, JSON.stringify(u)); } catch (x) {} preFill(String(FILL_BUILTIN.length + u.length - 1)); };
+  $e('#feDelPre').onclick = () => { const i = +$e('#fePre').value - FILL_BUILTIN.length, u = fillUser(); if (!(i >= 0 && i < u.length)) return; u.splice(i, 1); try { localStorage.setItem(FILL_KEY, JSON.stringify(u)); } catch (x) {} preFill(); };
   $e('#feOn').onchange = e => { f.on = e.target.checked; live(); };
   $e('#feAlpha').oninput = e => { f.alpha = +e.target.value; $e('#feAlphaV').textContent = Math.round(f.alpha * 100) + '%'; live(); };
   $e('#feRows').addEventListener('input', e => { const c = e.target.closest('[data-sc]'); if (c) { f.stops[+c.dataset.sc].c = c.value; f.on = true; $e('#feOn').checked = true; bar(); live(); } });
@@ -637,7 +657,7 @@ $('#logCard').addEventListener('click', e => {
       else {
         const m = pre && geoPreMatch(pre, c.name);       // the "Apply to new logs" preset, if it knows this curve
         if (m) geoPreSet(c, m);
-        else { const g = logGroup(c.name), t = g >= 0 ? LOG_DEF[g][1] : 0; c.trk = t && !L.curves.some(x => x.trk === t) ? t : 0; if (g === 0) c.fill = defaultFill(c, 0); }
+        else { const g = logGroup(c.name), t = g >= 0 ? LOG_DEF[g][1] : 0; c.trk = t && !L.curves.some(x => x.trk === t) ? t : 0; if (g === 0) c.fill = defaultFill(c, 0); else if (fillPresetFor(c.name)) c.fill = defaultFill(c, -1); }
         L.curves.push(c); added++;
       }
     });
