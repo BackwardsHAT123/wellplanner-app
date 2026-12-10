@@ -334,6 +334,12 @@ function drawTgtWin() {
   $('#tgtWinStat').textContent = (hv ? `MD ${fmt(hv.md, 0)}: ${at(hv)} · ` : '') + `${bit.src === 'projected' ? 'At bit (projected)' : bit.src === 'plan' ? 'At plan TD' : 'At last survey'}: ${at(bit)}` +
     (bit.src === 'projected' && act.length ? ` · last survey ${at(act[act.length - 1])}` : '') +
     (aw.length ? ` · in window ${(100 * aw.filter(r => r.inWin).length / aw.length).toFixed(1)}% of ${aw.length.toLocaleString()} ft` : '');
+  fitOneLine($('#tgtWinStat'), 13, 8);
+}
+/* Shrink a text line's font from maxPx until it fits its box on one line (stops at minPx; then it is clipped). */
+function fitOneLine(el, maxPx, minPx) {
+  el.style.fontSize = maxPx + 'px'; if (!el.clientWidth) return;
+  const k = el.clientWidth / el.scrollWidth; if (k < 1) el.style.fontSize = Math.max(minPx, Math.floor(maxPx * k * 10) / 10) + 'px';
 }
 $('#bTgtWinCsv').onclick = () => {
   const rows = geoDistRows(geoAlong(), M.survey); if (!rows.length) return;
